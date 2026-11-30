@@ -35,16 +35,16 @@ Mahasiswa sering mengalami pola makan tidak teratur karena jadwal kuliah yang pa
 | ID | Fitur | Deskripsi |
 |---|---|---|
 | F1 | Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari, contoh: "nasi telur dan es teh dari warung deket kost" |
-| F2 | Estimasi dan analisis kesenjangan gizi | Model AI (Azure OpenAI melalui Microsoft Foundry) memperkirakan kandungan gizi dan membandingkannya dengan kebutuhan harian, menampilkan kekurangan seperti protein atau zat besi, bukan hitungan kalori |
+| F2 | Estimasi dan analisis kesenjangan gizi | Model AI (Amazon Bedrock, model Amazon Nova) memperkirakan kandungan gizi dan membandingkannya dengan kebutuhan harian, menampilkan kekurangan seperti protein atau zat besi, bukan hitungan kalori |
 | F3 | Basis data vendor lokal | Basis data awal berisi 15 sampai 20 warung di sekitar kampus, disiapkan manual untuk tahap ini, lengkap dengan perkiraan menu dan harga |
-| F4 | Rekomendasi lokasi dan waktu | Menyarankan menu spesifik dari warung terdekat yang menutup kesenjangan gizi, memperhitungkan sisa waktu luang antar jadwal kuliah, menggunakan Azure Maps untuk jarak dan lokasi |
+| F4 | Rekomendasi lokasi dan waktu | Menyarankan menu spesifik dari warung terdekat yang menutup kesenjangan gizi, memperhitungkan sisa waktu luang antar jadwal kuliah, menggunakan jarak garis lurus untuk jarak dan lokasi |
 | F5 | Check-in energi dan fokus | Setelah mencatat makan, pengguna mengisi tingkat energi dan fokus secara singkat, setelah beberapa minggu aplikasi menampilkan pola dalam bahasa sederhana tanpa klaim medis |
 
 ### 6.2 Stretch goal
 
 | ID | Fitur | Deskripsi |
 |---|---|---|
-| S1 | Split bill via OCR struk | Foto struk tulisan tangan warung diproses dengan Azure AI Document Intelligence untuk membagi tagihan sesuai pesanan masing-masing saat makan bersama |
+| S1 | Split bill via OCR struk | Foto struk tulisan tangan warung diproses dengan layanan OCR (rencana: Amazon Textract) untuk membagi tagihan sesuai pesanan masing-masing saat makan bersama |
 
 ### 6.3 Roadmap (di luar cakupan proyek ini)
 
@@ -69,11 +69,11 @@ Mahasiswa sering mengalami pola makan tidak teratur karena jadwal kuliah yang pa
 
 ## 9. Arsitektur Teknis (Ringkas)
 
-- **Azure OpenAI (Microsoft Foundry):** memproses input teks bebas menjadi estimasi gizi terstruktur, dan menghasilkan insight pola energi/fokus dalam bahasa natural.
-- **Azure AI Document Intelligence:** fitur stretch, membaca struk warung untuk fitur split bill.
-- **Azure Maps:** menghitung jarak dan estimasi waktu tempuh ke vendor terdekat.
-- **Basis data** (contoh: Azure Cosmos DB atau setara): menyimpan data pengguna, riwayat makan, dan basis data vendor.
-- **Roadmap v2, Azure AI Vision/Custom Vision:** pengenalan foto makanan otomatis, membutuhkan pengumpulan dataset foto makanan informal terlebih dahulu.
+- **Amazon Bedrock (model Amazon Nova):** memproses input teks bebas menjadi estimasi gizi terstruktur, dan menghasilkan insight pola energi/fokus dalam bahasa natural.
+- **Layanan OCR (rencana: Amazon Textract):** fitur stretch, membaca struk warung untuk fitur split bill.
+- **Jarak garis lurus (Haversine):** menghitung jarak dan estimasi waktu tempuh ke vendor terdekat, tanpa layanan peta berbayar.
+- **Basis data** (PostgreSQL): menyimpan data pengguna, riwayat makan, dan basis data vendor.
+- **Roadmap v2, computer vision:** pengenalan foto makanan otomatis, membutuhkan pengumpulan dataset foto makanan informal terlebih dahulu.
 
 ## 10. Alur Pengguna Utama
 

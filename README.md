@@ -61,19 +61,18 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
               v
       [API Layer / Backend]
               |
-   +----------+----------+---------------------+
-   |                     |                     |
-   v                     v                     v
-[Azure OpenAI       [Azure Maps]      [Azure AI Document
- via Microsoft       jarak & lokasi    Intelligence]
- Foundry]            vendor            OCR struk (stretch)
+   +----------+----------+
+   |                     |
+   v                     v
+[Amazon Bedrock      [Jarak garis lurus
+ model Amazon Nova    (Haversine, lokal)]
  estimasi gizi &
  insight energi/fokus
-   |                     |                     |
-   +----------+----------+---------------------+
+   |                     |
+   +----------+----------+
               |
               v
-     [Basis Data (Azure Cosmos DB atau setara)]
+     [PostgreSQL 16]
       - users
       - meal_logs
       - vendors
@@ -82,10 +81,10 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 
 | Layanan | Peran | Fitur terkait |
 |---|---|---|
-| Azure OpenAI (Microsoft Foundry) | Mengubah teks bebas menjadi estimasi gizi terstruktur, menghasilkan insight pola energi/fokus dalam bahasa natural | F1, F2, F5 |
-| Azure Maps | Menghitung jarak dan estimasi waktu tempuh ke vendor terdekat | F4 |
-| Azure AI Document Intelligence | OCR struk tulisan tangan warung untuk fitur split bill | S1 (stretch) |
-| Azure AI Vision/Custom Vision | Pengenalan foto makanan otomatis | Roadmap v2 |
+| Amazon Bedrock (model Amazon Nova) | Mengubah teks bebas menjadi estimasi gizi terstruktur, menghasilkan insight pola energi/fokus dalam bahasa natural | F1, F2, F5 |
+| Jarak garis lurus (Haversine) | Menghitung jarak dan estimasi waktu tempuh ke vendor terdekat, tanpa layanan peta | F4 |
+| Layanan OCR struk (rencana: Amazon Textract) | OCR struk tulisan tangan warung untuk fitur split bill | S1 (stretch) |
+| Computer vision (belum dipilih) | Pengenalan foto makanan otomatis | Roadmap v2 |
 
 ### Tech Stack
 
@@ -94,9 +93,9 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 | Bentuk produk | Web app responsif, dioptimalkan untuk browser ponsel |
 | Frontend | Next.js 16 (App Router) + TypeScript + Tailwind CSS |
 | Backend | Route Handlers Next.js, satu repo dengan frontend |
-| Basis data | Azure Database for PostgreSQL Flexible Server + Prisma |
+| Basis data | PostgreSQL 16 + Prisma |
 | Autentikasi | Auth.js (NextAuth), email/password + Google |
-| Hosting | Azure App Service (Linux, Node 22) + GitHub Actions |
+| Hosting | Satu mesin AWS (Lightsail/EC2) dengan Docker Compose + GitHub Actions ([infra/aws](infra/aws/README.md)) |
 
 Detail arsitektur, kontrak API, skema kolom, dan algoritma: [docs/architecture.md](docs/architecture.md)
 
@@ -106,7 +105,7 @@ Butuh Node.js 22 atau lebih baru dan PostgreSQL.
 
 ```bash
 npm install                    # sekaligus mengaktifkan git hook repo
-cp .env.example .env            # isi DATABASE_URL dan kunci layanan Azure
+cp .env.example .env            # isi DATABASE_URL dan AUTH_SECRET; kunci Bedrock opsional
 npm run db:generate            # Prisma Client tidak ikut di repo
 npm run db:migrate             # membuat tabel di basis data lokal
 npm run dev                    # http://localhost:3000
@@ -127,8 +126,9 @@ git config core.hooksPath .githooks
 Perintah lain: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
 Setiap push dan pull request ke `main` menjalankan lint, typecheck, test, dan build lewat
-[.github/workflows/ci.yml](.github/workflows/ci.yml). Workflow deploy belum dibuat, menunggu
-resource Azure disiapkan.
+[.github/workflows/ci.yml](.github/workflows/ci.yml). Workflow deploy ([.github/workflows/deploy.yml](.github/workflows/deploy.yml))
+hanya manual dan belum pernah dijalankan: server AWS belum disiapkan, lihat
+[infra/aws/README.md](infra/aws/README.md).
 
 ## Skema Data
 

@@ -15,7 +15,7 @@ Dokumen pendamping:
 |---|---|
 | [prd.md](prd.md) | Ruang lingkup produk, fitur F1–F5 dan S1, kebutuhan fungsional |
 | [erd.drawio](erd.drawio) | Entity Relationship Diagram, 12 entitas |
-| [usecase-diagram.png](usecase-diagram.png) | Use case diagram, aktor dan layanan Azure |
+| [usecase-diagram.png](usecase-diagram.png) | Use case diagram, aktor dan layanan eksternal (gambar masih memakai nama layanan Azure; lihat catatan 2.2) |
 | [brainstorm.md](brainstorm.md) | Riset kompetitor dan alasan pivot |
 | [lean-canvas.md](lean-canvas.md), [canvas.md](canvas.md) | Model bisnis |
 
@@ -26,12 +26,13 @@ Dokumen pendamping:
 | Bentuk produk | Web app responsif (bukan mobile native) | Tidak perlu instalasi, satu basis kode untuk semua perangkat, cukup untuk demo semester ini |
 | Frontend | Next.js 16 (App Router) + TypeScript + Tailwind CSS | Server Component menekan ukuran JavaScript yang diunduh, penting karena sebagian pengguna punya keterbatasan kuota |
 | Backend | Route Handlers Next.js (`app/api/**/route.ts`), TypeScript | Satu repo, satu bahasa, satu proses deploy untuk tim 3 orang dalam satu semester |
-| Basis data | Azure Database for PostgreSQL Flexible Server | Skema di [erd.drawio](erd.drawio) relasional penuh: foreign key, join, agregasi gizi harian |
+| Basis data | PostgreSQL 16 (kontainer di mesin yang sama dengan aplikasi) | Skema di [erd.drawio](erd.drawio) relasional penuh: foreign key, join, agregasi gizi harian |
 | ORM | Prisma | Migrasi berversi dan query type-safe, mengurangi kesalahan nama kolom |
 | Autentikasi | Auth.js (NextAuth) | Sesi berbasis cookie, kredensial email/password dan opsi Google, tanpa membangun sendiri logika keamanan |
-| Hosting | Azure App Service (Linux, Node 22) | Deploy langsung untuk Next.js fullstack, satu ekosistem dengan layanan AI |
-| CI/CD | GitHub Actions | Repo sudah di GitHub, workflow deploy resmi tersedia untuk App Service |
-| AI dan lokasi | Azure OpenAI (Microsoft Foundry), Azure Maps, Azure AI Document Intelligence | Tidak berubah dari versi 1.0 |
+| Hosting | Satu mesin AWS (Lightsail atau EC2, Ubuntu) dengan Docker Compose: Caddy, aplikasi Next.js (Node 22), PostgreSQL | Paling murah untuk proyek kuliah: tanpa RDS, load balancer, atau NAT gateway; infrastruktur ada di [infra/aws](../infra/aws/README.md) |
+| CI/CD | GitHub Actions | Repo sudah di GitHub; deploy lewat SSH ke mesin produksi |
+| AI | Amazon Bedrock (model Amazon Nova, API Converse) | Pengganti Azure OpenAI dari versi 1.0 karena tidak ada kredit Azure; panggilan lewat `fetch` dengan kunci API Bedrock, tanpa SDK |
+| Jarak ke warung | Jarak garis lurus (Haversine) di server | Pengganti Azure Maps: gratis dan cukup untuk mengurutkan warung terdekat |
 
 ### 2.1 Catatan: Cosmos DB diganti PostgreSQL
 
@@ -43,6 +44,18 @@ Versi 1.0 menyebut "Azure Cosmos DB atau alternatif setara". Pilihan jatuh ke Po
 
 Cosmos DB tetap masuk akal jika kelak dibutuhkan skala tulis global. Untuk MVP dengan 15–20 warung dan pengguna uji terbatas, itu kompleksitas tanpa manfaat.
 
+### 2.2 Catatan: Azure diganti AWS
+
+Versi sebelumnya merencanakan Azure (App Service, PostgreSQL Flexible Server, Azure OpenAI, Azure Maps). Tim tidak memperoleh kredit Azure, sehingga:
+
+- Azure OpenAI diganti Amazon Bedrock (`lib/ai/bedrock.ts`).
+- Azure Maps dihapus; jarak memakai Haversine (`sumber_jarak` bernilai `estimasi`).
+- App Service dan PostgreSQL Flexible Server diganti satu mesin AWS dengan Docker Compose.
+- Application Insights dihapus; log JSON di stdout dibaca lewat `docker compose logs`.
+- Layanan stretch S1 (split bill dari foto struk) semula memakai Azure AI Document Intelligence dan Azure Blob Storage. Padanan di AWS adalah Amazon Textract (AnalyzeExpense) dan S3; belum dipilih dan belum diimplementasikan.
+
+Gambar [usecase-diagram.png](usecase-diagram.png) dan [erd.drawio](erd.drawio) tidak ikut diperbarui.
+
 ## 3. Gambaran Arsitektur Tingkat Tinggi
 
 ```
@@ -52,8 +65,8 @@ Cosmos DB tetap masuk akal jika kelak dibutuhkan skala tulis global. Untuk MVP d
                             | HTTPS
                             v
      +------------------------------------------------+
-     |         Azure App Service (Linux, Node 22)      |
-     |                  Next.js 16                     |
+     |   Mesin AWS: Caddy -> Next.js 16 (Node 22)      |
+     |        (Docker Compose, satu instance)          |
      |  +--------------------+  +-------------------+  |
      |  |  Server Component  |  |  Route Handlers   |  |
      |  |  render halaman    |  |  app/api/**       |  |
@@ -67,30 +80,25 @@ Cosmos DB tetap masuk akal jika kelak dibutuhkan skala tulis global. Untuk MVP d
      |              +---------+---------+              |
      +------------------------|-----------------------+
                               |
-        +---------+-----------+-----------+-------------+
-        |         |                       |             |
-        v         v                       v             v
- [Azure OpenAI]  [Azure Maps]   [Azure AI Document]  [Prisma]
-  Foundry         jarak &        Intelligence           |
-  estimasi gizi   waktu tempuh   OCR struk (S1)         |
-  insight pola    ke vendor                             v
-  energi/fokus                             [Azure Database for
-        |                                   PostgreSQL Flexible]
-        |                                    - users, class_schedules
-        |                                    - nutrition_targets
-        |                                    - meal_logs
-        |                                    - nutrition_estimates
-        |                                    - checkins
-        |                                    - vendors, menu_items
-        |                                    - recommendations
-        |                                    - receipts, receipt_items,
-        |                                      bill_shares
-        v
- [Azure Blob Storage]
-  foto struk (S1)
+        +-----------------------+
+        |                       |
+        v                       v
+ [Amazon Bedrock]            [Prisma]
+  model Amazon Nova             |
+  estimasi gizi                 v
+  insight pola          [PostgreSQL 16, kontainer]
+  energi/fokus           - users, class_schedules
+                         - nutrition_targets
+                         - meal_logs
+                         - nutrition_estimates
+                         - checkins
+                         - vendors, menu_items
+                         - recommendations
+                         - receipts, receipt_items,
+                           bill_shares
 ```
 
-Seluruh panggilan ke layanan Azure dilakukan dari sisi server. Kunci API tidak pernah dikirim ke browser.
+Seluruh panggilan ke layanan eksternal dilakukan dari sisi server. Kunci API tidak pernah dikirim ke browser.
 
 ## 4. Struktur Repositori
 
@@ -115,13 +123,11 @@ kobi/
       schedules/route.ts             # CRUD jadwal kuliah
       receipts/route.ts              # S1 unggah struk
       receipts/[id]/shares/route.ts  # S1 pembagian tagihan
-      health/route.ts                # cek kesehatan untuk App Service
+      health/route.ts                # cek kesehatan (healthcheck Docker)
   components/                        # komponen UI bersama
   lib/
-    azure/
-      openai.ts                      # klien + pemanggilan structured output
-      maps.ts                        # jarak dan waktu tempuh
-      docintel.ts                    # OCR struk (S1)
+    ai/
+      bedrock.ts                     # klien Bedrock + keluaran terstruktur lewat alat
     services/
       nutrition-estimate.ts          # F2 orkestrasi estimasi
       nutrition-gap.ts               # F2 perhitungan kesenjangan
@@ -186,26 +192,25 @@ Aturan: Route Handler hanya melakukan autentikasi, validasi input, dan pemanggil
 
 | Layanan | Peran | Fitur terkait |
 |---|---|---|
-| Azure OpenAI (Microsoft Foundry) | Mengubah teks bebas menjadi estimasi gizi terstruktur; merangkum pola energi/fokus dalam bahasa natural | F1, F2, F5 |
-| Azure Maps | Menghitung jarak dan estimasi waktu tempuh ke vendor terdekat | F4 |
-| Azure AI Document Intelligence | OCR struk tulisan tangan warung untuk split bill | S1 (stretch) |
-| Azure Blob Storage | Menyimpan foto struk yang diunggah | S1 (stretch) |
-| Azure AI Vision/Custom Vision | Pengenalan foto makanan otomatis | Roadmap v2 |
+| Amazon Bedrock (model Amazon Nova, API Converse) | Mengubah teks bebas menjadi estimasi gizi terstruktur; merangkum pola energi/fokus dalam bahasa natural | F1, F2, F5 |
+| Amazon Textract (AnalyzeExpense) dan S3 | OCR struk tulisan tangan warung dan penyimpanan fotonya untuk split bill. Belum dipilih dan belum diimplementasikan | S1 (stretch) |
+| Pengenalan foto makanan otomatis | Layanan computer vision (belum dipilih) | Roadmap v2 |
 
 Ketentuan pemanggilan:
 
-- Semua pemanggilan lewat lapisan `lib/azure/**`, tidak pernah langsung dari komponen atau handler.
+- Semua pemanggilan lewat lapisan `lib/ai/**`, tidak pernah langsung dari komponen atau handler.
 - Timeout 10 detik; satu kali retry untuk kegagalan sementara (429, 5xx) dengan jeda bertambah.
-- Bila Azure OpenAI gagal setelah retry, catatan makan **tetap disimpan** dengan `nutrition_estimates` kosong dan ditandai untuk diproses ulang. Pengguna tidak kehilangan data.
-- Hasil Azure Maps untuk pasangan (lokasi pengguna dibulatkan, vendor) di-cache di memori selama beberapa menit untuk menekan biaya panggilan.
+- Bila Bedrock gagal setelah retry, catatan makan **tetap disimpan** dengan `nutrition_estimates` kosong dan ditandai untuk diproses ulang. Pengguna tidak kehilangan data.
+- Autentikasi memakai kunci API Bedrock (header `Authorization: Bearer`), variabel `AWS_BEARER_TOKEN_BEDROCK`, ditambah `AWS_REGION` dan `BEDROCK_MODEL_ID`. Keluaran terstruktur didapat dengan memaksa model memanggil satu alat (`toolChoice`) yang skema masukannya adalah skema hasil.
+- Jarak ke warung dihitung lokal dengan Haversine; tidak ada panggilan layanan peta.
 
 ### 5.4 Basis Data
 
-- Azure Database for PostgreSQL Flexible Server, tier terkecil yang tersedia untuk kredit mahasiswa.
+- PostgreSQL 16 sebagai kontainer di mesin yang sama dengan aplikasi (`infra/aws/compose.yml`), tidak dibuka ke internet. Cadangan harian lewat `pg_dump` (lihat `infra/aws/README.md`).
 - Prisma 7 sebagai ORM; `prisma migrate` untuk perubahan skema berversi.
 - Prisma 7 memisahkan connection URL dari `schema.prisma`: URL untuk CLI ada di `prisma.config.ts`, sedangkan runtime memakai driver adapter `@prisma/adapter-pg` yang dirakit di `lib/db.ts`.
 - Prisma Client dihasilkan ke `lib/generated/prisma` dan tidak di-commit. CI membuatnya ulang sebelum typecheck dan build.
-- Koneksi memakai SSL. Karena App Service dapat menjalankan beberapa instance, pooling koneksi diaktifkan dan jumlah koneksi Prisma dibatasi.
+- Pada rancangan satu mesin, koneksi hanya lewat jaringan internal Docker sehingga tanpa SSL. Bila basis data dipindah ke server terpisah (mis. RDS), `DATABASE_URL` harus memakai `?sslmode=require`. Pooling koneksi diaktifkan dan jumlah koneksi dibatasi (`DATABASE_POOL_MAX`).
 - Seed (`prisma/seed.ts`) mengisi 15–20 warung beserta menu dan perkiraan harga (F3). Data ini dikumpulkan manual oleh tim.
 
 ### 5.5 Autentikasi
@@ -346,7 +351,7 @@ Index: `(user_id, waktu_makan desc)` — dipakai hampir semua query riwayat dan 
 | jam_tutup | time | |
 | diverifikasi_pada | date | Kapan tim terakhir mengecek data ini ke lapangan |
 
-Index: `(latitude, longitude)` untuk penyaringan awal kotak koordinat sebelum memanggil Azure Maps.
+Index: `(latitude, longitude)` untuk penyaringan awal kotak koordinat sebelum menghitung jarak.
 
 **menu_items**
 
@@ -373,7 +378,7 @@ Index: `(vendor_id, estimasi_harga)`.
 | gizi_disasar | text | Zat gizi yang hendak ditutup, contoh: protein |
 | batas_anggaran | integer | |
 | sela_waktu_menit | integer | |
-| jarak_meter | integer | Dari Azure Maps, atau estimasi garis lurus (Haversine) bila Azure Maps belum terprovisioning atau gagal dipanggil |
+| jarak_meter | integer | Estimasi garis lurus (Haversine) dari lokasi pengguna ke vendor |
 | status | text | ditampilkan / diterima / diabaikan |
 | waktu_dibuat | timestamptz, default now() | |
 
@@ -388,7 +393,7 @@ Tabel ini menyimpan riwayat rekomendasi, sekaligus bahan evaluasi apakah saran b
 | id | uuid PK | |
 | user_id | uuid FK → users | Pengunggah |
 | vendor_id | uuid FK → vendors, nullable | |
-| url_gambar | text | Path di Azure Blob Storage, bukan URL publik |
+| url_gambar | text | Path di penyimpanan objek (S3), bukan URL publik |
 | total_tagihan | integer | |
 | status_ocr | text | menunggu / berhasil / gagal |
 | waktu_unggah | timestamptz, default now() | |
@@ -430,7 +435,7 @@ Tabel ini menyimpan riwayat rekomendasi, sekaligus bahan evaluasi apakah saran b
 1. Pengguna mengetik makanan dalam bahasa sehari-hari di `/catat`, contoh: `"nasi telur dan es teh dari warung deket kost"`.
 2. Browser mengirim `POST /api/meals`.
 3. Handler memvalidasi input, mengambil `user_id` dari sesi, lalu menyimpan baris `meal_logs` lebih dulu. Catatan pengguna aman meski langkah AI gagal.
-4. `lib/services/nutrition-estimate.ts` memanggil Azure OpenAI dengan structured output (lihat bagian 9). Contoh balasan model:
+4. `lib/services/nutrition-estimate.ts` memanggil Bedrock dengan keluaran terstruktur (lihat bagian 9). Contoh balasan model:
 
    ```json
    {
@@ -459,7 +464,7 @@ Tabel ini menyimpan riwayat rekomendasi, sekaligus bahan evaluasi apakah saran b
 1. Pengguna membuka `/rekomendasi`, mengisi batas anggaran dan sela waktu. Lokasi diambil dari Geolocation API browser setelah izin diberikan.
 2. Browser mengirim `POST /api/recommendations`. Bila `sela_waktu_menit` dikosongkan, service membacanya dari `class_schedules` (`GET /api/schedules`).
 3. Service mengambil kesenjangan gizi hari itu, lalu menyaring `vendors` dalam kotak koordinat sekitar pengguna dan yang sedang buka pada jam tersebut.
-4. Azure Maps menghitung jarak dan waktu tempuh ke kandidat vendor yang lolos penyaringan awal.
+4. Server menghitung jarak garis lurus dan perkiraan waktu tempuh ke kandidat vendor yang lolos penyaringan awal.
 5. `menu_items` disaring terhadap `batas_anggaran`, lalu diberi skor terhadap gap gizi (bagian 11).
 6. Kandidat teratas disimpan ke `recommendations` dengan status `ditampilkan`, lalu dikembalikan ke pengguna.
 7. Bila pengguna memilih salah satu, statusnya diperbarui menjadi `diterima`.
@@ -470,14 +475,14 @@ Tabel ini menyimpan riwayat rekomendasi, sekaligus bahan evaluasi apakah saran b
 2. Browser mengirim `POST /api/checkins` berisi `meal_log_id`.
 3. Data tersimpan di `checkins`.
 4. Pada `GET /api/trends/weekly`, service menggabungkan `checkins` dengan `nutrition_estimates` melalui `meal_logs`, lalu menghitung rata-rata energi dan fokus per rentang asupan protein.
-5. Angka hasil agregasi dikirim ke Azure OpenAI untuk dirangkai menjadi narasi Bahasa Indonesia yang mudah dibaca. Model hanya merangkai kalimat dari angka yang sudah dihitung, tidak menghitung sendiri.
+5. Angka hasil agregasi dikirim ke Bedrock untuk dirangkai menjadi narasi Bahasa Indonesia yang mudah dibaca. Model hanya merangkai kalimat dari angka yang sudah dihitung, tidak menghitung sendiri.
 6. Narasi selalu ditampilkan bersama disclaimer bahwa ini bukan diagnosis medis.
 
 ### 8.5 Split bill via OCR struk (S1, stretch)
 
 1. Pengguna memfoto struk warung. Browser mengompres gambar sebelum mengunggah.
-2. `POST /api/receipts` menyimpan berkas ke Azure Blob Storage dan membuat baris `receipts` dengan `status_ocr = menunggu`.
-3. Berkas dikirim ke Azure AI Document Intelligence.
+2. `POST /api/receipts` menyimpan berkas ke penyimpanan objek (S3) dan membuat baris `receipts` dengan `status_ocr = menunggu`.
+3. Berkas dikirim ke layanan OCR struk (rencana: Amazon Textract).
 4. Hasil OCR diurai menjadi baris-baris `receipt_items`; `status_ocr` menjadi `berhasil` atau `gagal`.
 5. Pengguna mengoreksi item yang salah baca, lalu menandai siapa menanggung apa.
 6. `POST /api/receipts/{id}/shares` menyimpan `bill_shares` dan mengembalikan total per orang.
@@ -486,7 +491,7 @@ Tabel ini menyimpan riwayat rekomendasi, sekaligus bahan evaluasi apakah saran b
 
 ### 9.1 Estimasi gizi (F2)
 
-Pemanggilan Azure OpenAI memakai structured output dengan skema JSON tetap:
+Pemanggilan Bedrock memakai keluaran terstruktur (alat dengan skema JSON tetap sebagai skema masukannya):
 
 ```json
 {
@@ -539,9 +544,9 @@ Model menerima angka hasil agregasi dan hanya bertugas menyusun kalimat. Batasan
 
 Tahapan berurutan, dari yang paling murah secara komputasi:
 
-1. **Saring lokasi.** Ambil vendor dalam kotak koordinat sekitar pengguna langsung dari basis data. Menghindari pemanggilan Azure Maps untuk vendor yang jelas terlalu jauh.
+1. **Saring lokasi.** Ambil vendor dalam kotak koordinat sekitar pengguna langsung dari basis data. Menghindari perhitungan jarak untuk vendor yang jelas terlalu jauh.
 2. **Saring jam buka.** Buang vendor yang menurut `jam_buka`/`jam_tutup` sedang tutup. Karena jam operasional informal tidak tetap, hasilnya ditandai sebagai perkiraan.
-3. **Hitung jarak.** Azure Maps Matrix Routing menghitung jarak dan waktu tempuh untuk seluruh kandidat yang masih buka dalam satu panggilan (bukan satu panggilan per vendor), moda motor (`motorcycle`). Hasil per pasangan (lokasi pengguna dibulatkan, vendor) di-cache 5 menit. Vendor yang gagal dihitung (kunci belum diset, API gagal, atau timeout) jatuh kembali ke estimasi Haversine; respons menandai sumber lewat field `sumber_jarak` (`azure_maps` / `estimasi`) di setiap rekomendasi, supaya antarmuka bisa menampilkan "perkiraan kasar" saat perlu.
+3. **Hitung jarak.** Jarak garis lurus (Haversine) dari lokasi pengguna ke tiap kandidat yang masih buka; waktu tempuh dihitung dari jarak dan kecepatan rata-rata (default 15 km/jam). Respons menandai sumber lewat field `sumber_jarak` (`estimasi`; nilai `rute` disediakan untuk penyedia rute di masa depan) di setiap rekomendasi, supaya antarmuka bisa menampilkan "perkiraan kasar".
 4. **Saring waktu.** Buang vendor yang waktu tempuh pulang-pergi ditambah perkiraan waktu makan melebihi `sela_waktu_menit`.
 5. **Saring anggaran.** Ambil `menu_items` dengan `estimasi_harga` di bawah `batas_anggaran` dan `tersedia = true`.
 6. **Beri skor.** Setiap menu dinilai atas tiga hal: seberapa besar menutup gap gizi terbesar, sisa anggaran setelah membeli, dan kedekatan lokasi. Bobot ditulis eksplisit sebagai konstanta di `lib/services/recommendation.ts` supaya mudah disetel saat uji coba.
@@ -554,10 +559,10 @@ Sela waktu antar kuliah dibaca dari `class_schedules` bila pengguna tidak mengis
 - Data pribadi (riwayat makan, check-in energi) hanya dapat diakses pemiliknya. Setiap query menyertakan `user_id` dari sesi server, tidak pernah dari parameter yang dikirim klien.
 - Password di-hash dengan argon2id. Tidak ada password mentah di log maupun di respons API.
 - Cookie sesi: `httpOnly`, `Secure`, `SameSite=Lax`.
-- Seluruh kunci layanan Azure, string koneksi basis data, dan rahasia Auth.js disimpan di Application Settings App Service (atau Azure Key Vault), tidak pernah masuk repo. Repo hanya memuat `.env.example` tanpa nilai.
-- Komunikasi ke seluruh layanan Azure dan ke basis data memakai HTTPS/TLS.
+- Seluruh kunci layanan, kata sandi basis data, dan rahasia Auth.js disimpan di `infra/aws/.env` di mesin produksi (izin berkas dibatasi pemilik), tidak pernah masuk repo atau image Docker. Repo hanya memuat `.env.example` dan `infra/aws/env.example` tanpa nilai.
+- Komunikasi ke layanan eksternal memakai HTTPS/TLS; lalu lintas pengguna diakhiri TLS di Caddy (sertifikat otomatis bila memakai domain).
 - Endpoint yang memanggil layanan AI dibatasi lajunya per pengguna, untuk membendung biaya dan penyalahgunaan.
-- Foto struk disimpan di container privat. Akses lewat URL bertanda tangan berumur pendek, bukan URL publik.
+- Foto struk disimpan di bucket privat. Akses lewat URL bertanda tangan berumur pendek, bukan URL publik.
 - Tidak ada data individu yang dibagikan ke pihak ketiga dalam bentuk teridentifikasi. Data vendor bersifat publik/agregat sehingga aman untuk analisis lanjutan.
 - Penghapusan akun menghapus seluruh data turunannya lewat `on delete cascade`.
 - Estimasi gizi dan insight energi/fokus selalu disertai disclaimer bahwa hasil bersifat perkiraan, bukan nasihat medis atau gizi profesional.
@@ -568,24 +573,20 @@ Sela waktu antar kuliah dibaca dari `class_schedules` bila pengguna tidak mengis
 |---|---|
 | Waktu respons `POST /api/meals` | Di bawah 5 detik ([prd.md](prd.md) bagian 7). Prompt ringkas, `max_tokens` dibatasi, satu kali panggilan model saja |
 | Ukuran halaman | Server Component sebagai default; JavaScript awal ditargetkan di bawah 200 KB |
-| Panggilan Azure Maps | Penyaringan kotak koordinat lebih dulu; hasil di-cache beberapa menit |
+| Perhitungan jarak | Penyaringan kotak koordinat lebih dulu; Haversine murah dihitung lokal |
 | Unggah foto struk | Dikompres di browser sebelum dikirim; batas ukuran berkas ditegakkan di server |
 | Query basis data | Index `(user_id, waktu_makan desc)` untuk agregasi harian dan mingguan |
 | Kunjungan berulang | Service worker men-cache aset statis |
 
 ## 14. Deployment dan Environment
 
-**Sumber daya Azure**
+**Sumber daya AWS** (detail dan langkah di [infra/aws/README.md](../infra/aws/README.md); belum diuji di AWS)
 
 | Sumber daya | Keperluan |
 |---|---|
-| App Service (Linux, Node 22) | Menjalankan Next.js |
-| Azure Database for PostgreSQL Flexible Server | Basis data utama |
-| Azure OpenAI (Microsoft Foundry) | Deployment model untuk estimasi gizi dan narasi |
-| Azure Maps | Account dengan subscription key |
-| Azure AI Document Intelligence | S1, stretch |
-| Azure Blob Storage | Foto struk, S1 |
-| Application Insights | Telemetri |
+| Satu instance Lightsail atau EC2 (Ubuntu 24.04, 2 GB RAM) dengan IP statis | Menjalankan Docker Compose: Caddy, aplikasi, PostgreSQL |
+| Amazon Bedrock | Model Amazon Nova untuk estimasi gizi dan narasi |
+| Amazon Textract dan S3 | OCR dan foto struk, S1 (stretch), belum diimplementasikan |
 
 **Variabel environment**
 
@@ -595,19 +596,14 @@ DATABASE_POOL_MAX
 AUTH_SECRET
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
-AZURE_OPENAI_ENDPOINT
-AZURE_OPENAI_API_KEY
-AZURE_OPENAI_DEPLOYMENT
-AZURE_MAPS_KEY
-AZURE_DOCINTEL_ENDPOINT
-AZURE_DOCINTEL_KEY
-AZURE_STORAGE_CONNECTION_STRING
-APPLICATIONINSIGHTS_CONNECTION_STRING
+AWS_REGION
+AWS_BEARER_TOKEN_BEDROCK
+BEDROCK_MODEL_ID
 ```
 
-`DATABASE_POOL_MAX` (opsional, bilangan bulat >= 1, default 5) membatasi koneksi pool Postgres per instance; total koneksi = nilai ini x jumlah instance App Service, jadi jaga di bawah `max_connections` server. Nilai tidak valid diabaikan (kembali ke 5) dengan peringatan. Di produksi, `DATABASE_URL` harus memakai `?sslmode=require`: driver `pg` membaca `sslmode` dari URL dan memverifikasi sertifikat server, dan kode tidak pernah mematikan verifikasi itu. `lib/db.ts` memberi peringatan bila SSL tidak aktif saat `NODE_ENV=production`. `APPLICATIONINSIGHTS_CONNECTION_STRING` opsional; lihat catatan observability di bawah.
+`DATABASE_POOL_MAX` (opsional, bilangan bulat >= 1, default 5) membatasi koneksi pool Postgres per instance; total koneksi = nilai ini x jumlah instance aplikasi, jadi jaga di bawah `max_connections` server. Nilai tidak valid diabaikan (kembali ke 5) dengan peringatan. Bila basis data berada di server terpisah, `DATABASE_URL` harus memakai `?sslmode=require`: driver `pg` membaca `sslmode` dari URL dan memverifikasi sertifikat server, dan kode tidak pernah mematikan verifikasi itu. `lib/db.ts` memberi peringatan bila SSL tidak aktif saat `NODE_ENV=production`; pada rancangan satu mesin peringatan itu wajar karena lalu lintas hanya lewat jaringan internal Docker. Di rancangan itu `DATABASE_URL` dirakit oleh `infra/aws/compose.yml` dari `POSTGRES_PASSWORD`.
 
-**Runtime produksi (App Service)**
+**Runtime produksi (Docker)**
 
 `next.config.ts` memakai `output: "standalone"`, sehingga `next build` menghasilkan `.next/standalone/server.js` beserta dependensi yang dipakai saja. Perintah startup:
 
@@ -615,34 +611,21 @@ APPLICATIONINSIGHTS_CONNECTION_STRING
 node .next/standalone/server.js
 ```
 
-Mode standalone tidak menyalin `.next/static` maupun `public/`, jadi artefak deploy harus menyalinnya sendiri ke dalam folder standalone sebelum dijalankan:
+Image dibangun dari `Dockerfile` (tahap `deps`, `builder`, `runner`). Tahap `runner` menyalin `.next/standalone`, `.next/static`, dan `public/` (mode standalone tidak menyalin dua yang terakhir sendiri), berjalan sebagai user `node`, dan menjalankan `node server.js` pada `PORT=3000`, `HOSTNAME=0.0.0.0`. `npm start` (`next start`) tetap berjalan untuk lokal, tetapi Next.js mencetak peringatan `"next start" does not work with "output: standalone" configuration`.
 
-```
-cp -r .next/static .next/standalone/.next/static
-cp -r public .next/standalone/public   # hanya bila folder public ada
-```
+`GET /api/health` publik dan ringan (tidak menyentuh basis data), dipakai sebagai healthcheck Docker dan smoke test setelah deploy.
 
-Server membaca `PORT` dan `HOSTNAME` dari environment (pembacaan `PORT` oleh server standalone sudah dicek di kode Next.js; `infra/main.bicep` menyetel `WEBSITES_PORT`, dan apakah App Service juga mengisi `PORT` perlu dicek di portal Azure setelah resource ada). `npm start` (`next start`) tetap berjalan, tetapi Next.js mencetak peringatan `"next start" does not work with "output: standalone" configuration`; gunakan `node .next/standalone/server.js` di App Service.
+**Urutan migrasi** (sudah dikodekan di `infra/aws/compose.yml` dan `infra/aws/deploy.sh`; alur compose diuji lokal, belum di AWS): pada setiap rilis, layanan `migrate` menjalankan `prisma migrate deploy` lebih dulu, baru kontainer aplikasi baru naik dan menerima trafik. Migrasi harus kompatibel mundur dengan versi aplikasi yang masih berjalan selama transisi. `prisma migrate dev` hanya untuk lokal.
 
-`GET /api/health` publik dan ringan (tidak menyentuh basis data), cocok untuk Health check App Service dan smoke test setelah deploy.
-
-**Urutan migrasi** (rencana; sudah dikodekan di `.github/workflows/deploy.yml` tetapi belum pernah dijalankan): pada setiap rilis, `prisma migrate deploy` dijalankan terhadap basis data target lebih dulu, baru artefak aplikasi baru dideploy dan menerima trafik. Migrasi harus kompatibel mundur dengan versi aplikasi yang masih berjalan selama transisi. `prisma migrate dev` hanya untuk lokal.
-
-**Catatan observability**: `lib/logger.ts` menulis satu baris JSON per entri (`level`, `pesan`, `waktu`, `request_id`, konteks) ke stdout/stderr, dan menyamarkan kunci sensitif (`password`, `password_hash`, `cookie`, `authorization`, `teks_input`, `AUTH_SECRET`, dan sejenisnya) serta kredensial dalam URL. `request_id` diambil dari header `x-request-id` masuk bila bentuknya aman, selain itu dibuat UUID baru, dan dikembalikan pada header `x-request-id` respons galat. `instrumentation.ts` baru berupa stub: bila `APPLICATIONINSIGHTS_CONNECTION_STRING` terisi, ia hanya mencatat peringatan bahwa paket `@azure/monitor-opentelemetry` belum terpasang, sehingga telemetri Application Insights belum aktif sampai paket itu ditambahkan.
+**Catatan observability**: `lib/logger.ts` menulis satu baris JSON per entri (`level`, `pesan`, `waktu`, `request_id`, konteks) ke stdout/stderr, dan menyamarkan kunci sensitif (`password`, `password_hash`, `cookie`, `authorization`, `teks_input`, `AUTH_SECRET`, dan sejenisnya) serta kredensial dalam URL. `request_id` diambil dari header `x-request-id` masuk bila bentuknya aman, selain itu dibuat UUID baru, dan dikembalikan pada header `x-request-id` respons galat. Log dibaca lewat `docker compose logs`; belum ada layanan telemetri.
 
 **CI (sudah berjalan)**
 
 `.github/workflows/main.yml` jalan pada setiap push dan setiap pull request ke `main`, dengan urutan: `npm ci` → `npm run db:generate` → lint → typecheck → test → build. Prisma Client dibuat ulang di CI karena hasil generate tidak di-commit. CI tidak menyentuh basis data mana pun, jadi tidak memerlukan satu pun secret.
 
-**Deploy (belum dibuat)**
+**Deploy (belum pernah dijalankan)**
 
-Workflow deploy sengaja ditunda sampai resource Azure benar-benar ada. Menambahkannya lebih dulu hanya menghasilkan run merah di setiap push, dan tim akan terbiasa mengabaikan status CI. Rencana ketika resource sudah siap:
-
-1. Tambahkan job `deploy` di workflow yang sama, dengan `needs: build` dan `if: github.ref == 'refs/heads/main'`.
-2. Autentikasi memakai OIDC (`azure/login` dengan federated credential), **bukan** publish profile. Publish profile berisi kredensial berumur panjang yang harus dirotasi manual bila bocor lewat log.
-3. `prisma migrate deploy` dijalankan terhadap basis data target sebelum aplikasi baru menerima trafik.
-4. Artefak build dideploy ke App Service.
-5. Seed vendor (`prisma/seed.ts`) dijalankan manual, sekali saja, bukan pada setiap rilis.
+`.github/workflows/deploy.yml` hanya bisa dipicu manual (`workflow_dispatch`) dan hanya dari `main`. Alurnya: gerbang CI (lint, typecheck, test, build), lalu SSH ke mesin produksi dan menjalankan `infra/aws/deploy.sh <sha>` sehingga yang naik persis commit yang lolos gerbang. Kunci host SSH diverifikasi (`StrictHostKeyChecking=yes` dengan `SSH_KNOWN_HOSTS`), dan environment `production` perlu branch policy `main` dan required reviewer. Workflow belum pernah dijalankan karena server belum ada. Seed vendor (`prisma/seed.ts`) dijalankan manual sekali saja, bukan pada setiap rilis.
 
 **Pengembangan lokal**
 
@@ -650,25 +633,25 @@ PostgreSQL lewat Docker, lalu salin `.env.example` menjadi `.env` dan isi nilain
 
 ## 15. Observability dan Error Handling
 
-- Application Insights mencatat waktu respons, tingkat kegagalan, dan durasi panggilan layanan Azure.
+- Belum ada layanan telemetri; log JSON di stdout dibaca lewat `docker compose logs`. Pemantauan (mis. CloudWatch) menjadi pekerjaan lanjutan.
 - Log berbentuk terstruktur dan memuat `request_id`. Log tidak pernah memuat password, isi cookie, maupun teks `teks_input` secara utuh.
-- Kegagalan Azure OpenAI dicatat lengkap dengan jenis galat, agar akurasi dan keandalan bisa dilaporkan apa adanya sesuai [prd.md](prd.md) bagian 8.
+- Kegagalan Bedrock dicatat lengkap dengan jenis galat, agar akurasi dan keandalan bisa dilaporkan apa adanya sesuai [prd.md](prd.md) bagian 8.
 - Perilaku saat layanan bermasalah:
 
 | Kegagalan | Perilaku |
 |---|---|
-| Azure OpenAI timeout atau galat | Catatan makan tetap tersimpan tanpa estimasi, ditandai untuk diproses ulang, pengguna diberi tahu |
-| Azure Maps galat | Rekomendasi tetap tampil memakai jarak garis lurus, ditandai sebagai perkiraan kasar |
-| Document Intelligence galat | `status_ocr = gagal`, pengguna dapat memasukkan item struk secara manual |
+| Bedrock timeout atau galat | Catatan makan tetap tersimpan tanpa estimasi, ditandai untuk diproses ulang, pengguna diberi tahu |
+| Penyedia rute (bila ada) galat | Rekomendasi tetap tampil memakai jarak garis lurus, ditandai sebagai perkiraan kasar |
+| Layanan OCR struk galat | `status_ocr = gagal`, pengguna dapat memasukkan item struk secara manual |
 | Basis data tidak dapat dijangkau | Balas `503` dengan pesan Bahasa Indonesia, tanpa membocorkan detail internal |
 
 ## 16. Strategi Testing
 
 | Tingkat | Cakupan |
 |---|---|
-| Unit | `nutrition-gap.ts` (perhitungan target dan gap), `recommendation.ts` (penyaringan dan skoring), `bill-split.ts` (pembagian tagihan). Klien Azure diganti tiruan |
+| Unit | `nutrition-gap.ts` (perhitungan target dan gap), `recommendation.ts` (penyaringan dan skoring), `bill-split.ts` (pembagian tagihan). Klien Bedrock diganti tiruan |
 | Integrasi | Route Handler diuji terhadap basis data uji: alur register, login, catat makan, rekomendasi, check-in |
-| Kontrak AI | Sekumpulan teks masukan contoh dijalankan ke Azure OpenAI, hasilnya divalidasi terhadap skema JSON bagian 9 |
+| Kontrak AI | Sekumpulan teks masukan contoh dijalankan ke Bedrock, hasilnya divalidasi terhadap skema JSON bagian 9 |
 | Akurasi | Sampel catatan makan dibandingkan dengan penilaian manual. Hasilnya didokumentasikan apa adanya, tidak diklaim sempurna ([prd.md](prd.md) bagian 4) |
 | Manual | Naskah demo end-to-end memakai data seed 15–20 warung |
 
@@ -679,10 +662,10 @@ PostgreSQL lewat Docker, lalu salin `.env.example` menjadi `.env` dan isi nilain
 | Bentuk produk | Web app responsif | Aplikasi mobile native atau PWA penuh dengan mode luring |
 | Input makanan | Teks bebas | Foto otomatis (computer vision) |
 | Basis data vendor | Diisi manual, 15 sampai 20 warung | Crowdsourcing dari pengguna |
-| Rekomendasi lokasi | Basis data statis + Azure Maps | Data real-time dari komunitas |
+| Rekomendasi lokasi | Basis data statis + jarak garis lurus | Data real-time dari komunitas |
 | Split bill | OCR struk sederhana (stretch) | Integrasi pembayaran langsung |
 | Integrasi jadwal kuliah | Input manual oleh pengguna | Integrasi otomatis ke sistem akademik kampus |
-| Hosting | Satu App Service, satu region | Autoscale, staging slot, CDN |
+| Hosting | Satu mesin AWS, satu region | Basis data terkelola (RDS), beberapa instance, CDN |
 | Pemrosesan AI | Sinkron di dalam permintaan HTTP | Antrean latar belakang untuk estimasi ulang massal |
 
 ## 18. Referensi

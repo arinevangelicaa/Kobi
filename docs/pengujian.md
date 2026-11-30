@@ -8,7 +8,7 @@ Dokumen ini merangkum pengujian untuk tugas Software Testing: profil operasional
 CONTAINER_CLI=podman bash scripts/test-integration.sh tests/integration/worksheet-tc.test.ts tests/integration/iso25010.test.ts
 ```
 
-Postgres 16 dinyalakan sementara oleh skrip. Azure OpenAI ditiru dengan `fetch` tiruan, tanpa jaringan.
+Postgres 16 dinyalakan sementara oleh skrip. Layanan model AI ditiru dengan `fetch` tiruan, tanpa jaringan.
 
 ## 1. Profil operasional
 
@@ -43,7 +43,7 @@ Total test case = 130 menit x 3 penguji / 15 menit = 26. Threshold = 0,5 / 26 = 
 | TC-06 | Catat makan | Positif | Mencatat makan, AI berhasil | teks_input "nasi telur dadar", waktu 21 Nov 2026 12:00 WIB | 201; catatan dan estimasi gizi tersimpan (protein 20 g, 520 kkal) | Pass |
 | TC-07 | Catat makan | Negatif | Mencatat dengan teks kosong | teks_input "   " | 400 VALIDATION_ERROR; tidak ada catatan; AI tidak dipanggil | Pass |
 | TC-08 | Catat makan | Negatif | Mencatat tanpa login | Tanpa sesi, teks_input "nasi goreng" | 401 UNAUTHORIZED; tidak ada catatan | Pass |
-| TC-09 | Catat makan | Positif | Mencatat saat layanan AI gagal (HTTP 500) | teks_input "nasi goreng"; Azure OpenAI membalas 500 | 201 dengan estimasi_tertunda=true; catatan tetap tersimpan, tanpa estimasi | Pass |
+| TC-09 | Catat makan | Positif | Mencatat saat layanan AI gagal (HTTP 500) | teks_input "nasi goreng"; layanan AI membalas 500 | 201 dengan estimasi_tertunda=true; catatan tetap tersimpan, tanpa estimasi | Pass |
 | TC-10 | Catat makan | Negatif | Mencatat dengan teks 501 karakter | teks_input berisi 501 huruf (batas 500) | 400; AI tidak dipanggil; tidak ada catatan | Pass |
 | TC-11 | Catat makan | Negatif | Mencatat dengan total harga negatif | total_harga -5000 | 400 VALIDATION_ERROR; tidak ada catatan | Pass |
 | TC-12 | Gizi harian | Positif | Melihat gizi hari berisi dua catatan | Dua catatan (20 g protein, 520 kkal masing-masing); target protein 60 g | asupan protein 40 g, kalori 1040; kesenjangan protein: kurang 20 g | Pass |
@@ -60,7 +60,7 @@ Total test case = 130 menit x 3 penguji / 15 menit = 26. Threshold = 0,5 / 26 = 
 | TC-23 | Tren mingguan | Positif | Melihat tren dengan tiga check-in | Tiga check-in minggu 16-22 Nov: energi 5,3,4; fokus 2,3,4 | status ok; rata-rata energi 4, fokus 3; disclaimer non-medis ada | Pass |
 | TC-24 | Atur profil | Positif | Mengisi data fisik | Lahir 2003-05-10, perempuan, 55,5 kg, 160 cm | 200; target gizi dihitung dan tersimpan (sekitar 1759 kkal, zat besi 18 mg) | Pass |
 | TC-25 | Kelola jadwal | Negatif | Menambah jadwal dengan jam terbalik | jam_mulai 10:00, jam_selesai 08:00 | 400; jadwal tidak tersimpan | Pass |
-| TC-26 | Reproses estimasi | Positif | Reproses setelah AI pulih | Catatan tertunda; Azure OpenAI diubah dari gagal ke berhasil | Estimasi tersimpan tepat satu baris; catatan tidak ganda | Pass |
+| TC-26 | Reproses estimasi | Positif | Reproses setelah AI pulih | Catatan tertunda; layanan AI diubah dari gagal ke berhasil | Estimasi tersimpan tepat satu baris; catatan tidak ganda | Pass |
 
 Uji mutasi: verifikasi password dimatikan membuat TC-04 gagal; offset WIB dihapus membuat TC-15 gagal. Artinya tes memang bisa mendeteksi kerusakan.
 
@@ -105,8 +105,8 @@ Model Software Product Quality; karakteristik: Functional Suitability, Security,
 
 ### DEF-01 (ditemukan SEC-01, sudah diperbaiki)
 
-`POST /api/recommendations` tanpa sesi tidak dijawab 401: handler memvalidasi body lalu melayani tamu. Spesifikasi (`docs/architecture.md` bagian 6) mewajibkan login. Di produksi `proxy.ts` masih menahan permintaan tanpa login, jadi pengguna tidak terdampak; risikonya endpoint yang memanggil Azure Maps terbuka bila matcher middleware berubah. Perbaikan: handler memanggil `requireUser` lebih dulu. Eksekusi 2 (120 tes integrasi): 120 lolos.
+`POST /api/recommendations` tanpa sesi tidak dijawab 401: handler memvalidasi body lalu melayani tamu. Spesifikasi (`docs/architecture.md` bagian 6) mewajibkan login. Di produksi `proxy.ts` masih menahan permintaan tanpa login, jadi pengguna tidak terdampak; risikonya endpoint terbuka bila matcher middleware berubah. Perbaikan: handler memanggil `requireUser` lebih dulu. Eksekusi 2 (120 tes integrasi): 120 lolos.
 
 ### Temuan lanjutan (belum diperbaiki)
-- `POST /api/recommendations` belum punya rate limit (memanggil Azure Maps).
+- `POST /api/recommendations` belum punya rate limit (tidak memanggil layanan eksternal, jadi risikonya hanya beban basis data).
 - `DELETE /api/schedules/{id}` milik orang lain menjawab 403, bukan 404, sehingga membocorkan bahwa id itu ada.

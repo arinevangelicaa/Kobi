@@ -44,7 +44,7 @@
 
 ## Cost Structure
 
-1. Biaya komputasi AI (Azure OpenAI/Foundry)
+1. Biaya komputasi AI (Amazon Bedrock)
 2. Pengembangan aplikasi dan basis data vendor
 3. Riset dan validasi data gizi awal
 
