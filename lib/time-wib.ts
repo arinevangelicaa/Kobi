@@ -3,8 +3,8 @@
  *
  * "Hari ini" bagi pengguna Kobi adalah hari kalender WIB, bukan hari kalender
  * proses Node. Memakai `new Date().setHours(0, 0, 0, 0)` menghasilkan tengah
- * malam zona waktu proses: WIB di mesin pengembang, tetapi UTC di Azure App
- * Service dan runner GitHub Actions, sehingga catatan makan jam 00:00-06:59
+ * malam zona waktu proses: WIB di mesin pengembang, tetapi UTC di server
+ * produksi dan runner GitHub Actions, sehingga catatan makan jam 00:00-06:59
  * WIB masuk ke "hari kemarin" (kelas bug yang sama dengan issue #39 dan #44).
  *
  * Fungsi di sini hanya memakai aritmetika UTC, jadi hasilnya tidak bergantung

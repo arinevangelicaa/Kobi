@@ -121,7 +121,7 @@ export function menitSejakTengahMalam(jamStr: string): number {
  * formatPrismaTime di app/api/recommendations/route.ts, yang membacanya
  * lewat getUTCHours karena driver Postgres menaruh nilai TIME literal di
  * slot UTC). Memakai Date.getHours() di sini SALAH: itu jam lokal proses
- * Node, yang bisa UTC di server produksi (default Azure App Service dan
+ * Node, yang bisa UTC di server produksi (default server cloud dan
  * runner GitHub Actions) walau mesin pengembang kebetulan WIB. Lihat
  * issue #39 untuk reproduksi bug yang ditimbulkan.
  */

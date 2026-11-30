@@ -8,8 +8,8 @@ import type { NextAuthConfig } from "next-auth";
  * ikut memuat Prisma Client dan binding native argon2.
  */
 export const authConfig = {
-  // Auth.js hanya mempercayai host secara otomatis di Vercel. Kobi di-hosting
-  // di Azure App Service (docs/architecture.md bagian 14), jadi host harus
+  // Auth.js hanya mempercayai host secara otomatis di Vercel. Kobi berjalan
+  // di balik reverse proxy (Caddy, infra/aws/compose.yml), jadi host harus
   // dipercaya eksplisit di sini, bukan lewat AUTH_TRUST_HOST env var yang
   // gampang lupa di-set saat provisioning.
   trustHost: true,

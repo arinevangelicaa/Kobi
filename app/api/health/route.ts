@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 /**
- * Endpoint kesehatan untuk App Service dan pemeriksaan setelah deploy.
+ * Endpoint kesehatan untuk healthcheck Docker dan pemeriksaan setelah deploy.
  * Tidak menyentuh basis data supaya tetap murah dipanggil berulang.
  */
 export function GET() {
