@@ -20,7 +20,7 @@
  * - Timeout 10 detik per percobaan, satu retry untuk 429/5xx dengan jeda
  *   bertambah, `maxTokens` dibatasi, temperature rendah.
  *
- * Keluaran terstruktur: model dipaksa memanggil satu alat (toolChoice) yang
+ * Keluaran terstruktur: model diminta memanggil satu-satunya alat (toolChoice any) yang
  * skema masukannya adalah skema JSON hasil; objek `toolUse.input` itulah
  * hasilnya. Autentikasi memakai API key Bedrock (Bearer token) sehingga tidak
  * perlu SDK AWS atau tanda tangan SigV4.
@@ -269,7 +269,9 @@ async function panggilModel(opsi: OpsiChat): Promise<unknown | null> {
           },
         },
       ],
-      toolChoice: { tool: { name: opsi.namaAlat } },
+      // Hanya satu alat yang diberikan, jadi `any` sama dengan memaksanya dan
+      // didukung oleh lebih banyak model daripada memilih alat berdasarkan nama.
+      toolChoice: { any: {} },
     },
   });
 
@@ -283,6 +285,8 @@ async function panggilModel(opsi: OpsiChat): Promise<unknown | null> {
       });
 
       if (!response.ok) {
+        // Bebaskan koneksi: body yang tidak dibaca menahan socket sampai GC.
+        await response.body?.cancel().catch(() => {});
         if (apakahSementara(response.status) && percobaan < MAKS_RETRY) {
           const retryAfter = response.headers?.get?.("retry-after") ?? null;
           await tidur(jedaRetry(percobaan + 1, retryAfter));

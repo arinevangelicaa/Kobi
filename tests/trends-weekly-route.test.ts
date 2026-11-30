@@ -84,7 +84,7 @@ describe("GET /api/trends/weekly", () => {
     expect(findManyMock.mock.calls[0]?.[0].where.user_id).toBe("u-sesi");
   });
 
-  it("data cukup tanpa Azure: agregasi dihitung di kode, narasi template", async () => {
+  it("data cukup tanpa model: agregasi dihitung di kode, narasi template", async () => {
     authMock.mockResolvedValue({ user: { id: "u1" } });
     findManyMock.mockResolvedValue([baris(2, 2, 5), baris(3, 3, 6), baris(4, 4, 15), baris(5, 4, 16)]);
 
@@ -116,7 +116,7 @@ describe("GET /api/trends/weekly", () => {
     expect(body.narasi).toEqual({ teks: "Minggu ini Anda mengisi 3 check-in.", sumber: "model" });
   });
 
-  it("429 + Retry-After setelah melewati batas; DB dan Azure tidak dipanggil saat ditolak", async () => {
+  it("429 + Retry-After setelah melewati batas; DB dan model tidak dipanggil saat ditolak", async () => {
     authMock.mockResolvedValue({ user: { id: "u1" } });
     findManyMock.mockResolvedValue([]);
     const fetchMock = vi.fn();

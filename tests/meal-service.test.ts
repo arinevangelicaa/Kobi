@@ -105,7 +105,7 @@ function estimasiBerhasil(opsi: { keyakinan?: number; harga?: number } = {}) {
       lemak_g: 15.2,
       zat_besi_mg: 2.1,
       tingkat_keyakinan: opsi.keyakinan ?? 0.72,
-      model_versi: "gpt-kobi@prompt-v1",
+      model_versi: "amazon.nova-lite-v1:0@prompt-v1",
     },
     estimasi_harga: opsi.harga ?? 12000,
     items: [{ nama: "nasi putih", porsi: "1 piring" }],
@@ -153,7 +153,7 @@ describe("catatMakan", () => {
       kalori_estimasi: 520,
       protein_g: 14.5,
       tingkat_keyakinan: 0.72,
-      model_versi: "gpt-kobi@prompt-v1",
+      model_versi: "amazon.nova-lite-v1:0@prompt-v1",
     });
     expect(hasil.items).toEqual([{ nama: "nasi putih", porsi: "1 piring" }]);
     expect(mealLog.create.mock.calls[0]?.[0].data.user_id).toBe("u1");
@@ -278,7 +278,7 @@ describe("reprosesEstimasi", () => {
 
     if (hasil.status !== "diproses") throw new Error("harus diproses");
     expect(hasil.catatan.estimasi_tertunda).toBe(false);
-    expect(hasil.catatan.estimasi?.model_versi).toBe("gpt-kobi@prompt-v1");
+    expect(hasil.catatan.estimasi?.model_versi).toBe("amazon.nova-lite-v1:0@prompt-v1");
     expect(hasil.catatan.total_harga).toBe(12000);
     expect(hasil.items).toHaveLength(1);
   });

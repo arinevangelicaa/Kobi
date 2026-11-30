@@ -50,7 +50,7 @@ async function handlePost(
   }
 
   // Dua permintaan bersamaan untuk catatan yang sama tidak boleh sama-sama
-  // memanggil Azure. Kunci dilepas di `finally` walau terjadi galat.
+  // memanggil model. Kunci dilepas di `finally` walau terjadi galat.
   const lepaskan = ambilKunciEstimasi(userId, idValid.data);
   if (!lepaskan) {
     return errorResponse(

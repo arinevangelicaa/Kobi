@@ -133,7 +133,7 @@ describe("estimasiGiziDariTeks", () => {
     expect(body.messages[0].content[0].text).toContain(
       "<teks_input>\nnasi telur dan es teh dari warung deket kost\n</teks_input>",
     );
-    expect(body.toolConfig.toolChoice).toEqual({ tool: { name: "estimasi_gizi" } });
+    expect(body.toolConfig.toolChoice).toEqual({ any: {} });
     const spec = body.toolConfig.tools[0].toolSpec;
     expect(spec.name).toBe("estimasi_gizi");
     expect(spec.inputSchema.json.required).toContain("kalori_estimasi");

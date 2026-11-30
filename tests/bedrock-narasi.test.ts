@@ -192,7 +192,7 @@ describe("narasiPolaDariAgregat", () => {
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
     expect(body.messages[0].content[0].text).toContain("<agregat>");
     expect(body.messages[0].content[0].text).toContain('"rata_energi":3.4');
-    expect(body.toolConfig.toolChoice).toEqual({ tool: { name: "narasi_pola" } });
+    expect(body.toolConfig.toolChoice).toEqual({ any: {} });
     expect(body.toolConfig.tools[0].toolSpec.inputSchema.json.required).toEqual(["kalimat"]);
     expect(body.inferenceConfig.maxTokens).toBeLessThanOrEqual(400);
     expect(body.inferenceConfig.temperature).toBeLessThanOrEqual(0.3);

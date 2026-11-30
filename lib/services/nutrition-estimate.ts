@@ -34,7 +34,7 @@ export type HasilEstimasiGizi =
     }
   | {
       /**
-       * Azure OpenAI belum terprovisioning, gagal dipanggil, atau balasannya
+       * Bedrock belum disiapkan, gagal dipanggil, atau balasannya
        * tidak valid. Pemanggil tetap menyimpan meal_logs TANPA baris
        * nutrition_estimates, dan menandainya untuk diproses ulang nanti
        * (docs bagian 15) -- bukan mengarang angka.
