@@ -4,7 +4,7 @@
 
 1. Warung dan kaki lima sekitar kampus sebagai sumber data menu dan harga
 2. Komunitas kampus (BEM, UKM) untuk distribusi awal
-3. Microsoft Foundry / Azure sebagai penyedia infrastruktur AI
+3. AWS (Amazon Bedrock) sebagai penyedia infrastruktur AI
 
 ## Key Activities
 
@@ -14,7 +14,7 @@
 
 ## Key Resources
 
-1. Model AI (Azure OpenAI) untuk estimasi gizi dari teks bebas
+1. Model AI (Amazon Bedrock) untuk estimasi gizi dari teks bebas
 2. Basis data vendor dan menu warung sekitar kampus
 3. Data riwayat makan dan check-in energi/fokus pengguna, aset yang terus tumbuh
 
@@ -44,7 +44,7 @@
 
 ## Cost Structure
 
-1. Biaya komputasi AI (Azure OpenAI/Foundry)
+1. Biaya komputasi AI (Amazon Bedrock)
 2. Pengembangan aplikasi dan pemeliharaan basis data vendor
 3. Riset dan validasi data gizi awal
 

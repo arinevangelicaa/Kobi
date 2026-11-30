@@ -35,7 +35,7 @@ Riset terhadap aplikasi sejenis (BeCute, Bussin, CollegeMacros, Studelicious, Pl
 - Bagaimana memberikan rekomendasi tempat makan dan menu terdekat yang sesuai anggaran serta sela waktu luang di antara jadwal kuliah mahasiswa, menggunakan basis data vendor lokal dan layanan lokasi?
 
 ### Ide Solusi
-Kobi adalah aplikasi berbasis AI yang membantu mahasiswa mencatat pola makan dalam bahasa sehari-hari, menganalisis kesenjangan gizi harian (bukan sekadar hitung kalori), dan menemukan menu bergizi dengan anggaran terbatas dari warung, kaki lima, dan pasar terdekat, disesuaikan dengan sela jadwal kuliah pengguna. Kobi memanfaatkan Azure OpenAI untuk mengubah teks bebas menjadi estimasi gizi terstruktur, Azure Maps untuk rekomendasi lokasi vendor terdekat, serta basis data vendor lokal yang disiapkan manual untuk tahap MVP.
+Kobi adalah aplikasi berbasis AI yang membantu mahasiswa mencatat pola makan dalam bahasa sehari-hari, menganalisis kesenjangan gizi harian (bukan sekadar hitung kalori), dan menemukan menu bergizi dengan anggaran terbatas dari warung, kaki lima, dan pasar terdekat, disesuaikan dengan sela jadwal kuliah pengguna. Kobi memanfaatkan Amazon Bedrock untuk mengubah teks bebas menjadi estimasi gizi terstruktur, jarak garis lurus untuk rekomendasi lokasi vendor terdekat, serta basis data vendor lokal yang disiapkan manual untuk tahap MVP.
 
 **Rancangan Fitur:**
 

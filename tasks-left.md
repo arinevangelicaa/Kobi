@@ -2,13 +2,13 @@
 
 Sisa pekerjaan proyek, dibagi per orang. Rujukan: [docs/architecture.md](docs/architecture.md), [docs/prd.md](docs/prd.md). Nomor `#` mengarah ke GitHub Issues.
 
-Status: **[SEKARANG]** bisa dikerjakan tanpa Azure (kode, tes dengan mock, IaC, workflow). **[BLOKIR C1]** menunggu subscription Azure (#54). **[STRETCH]** dikerjakan setelah F1-F5 dan deploy.
+Status: **[SEKARANG]** bisa dikerjakan tanpa akun cloud (kode, tes dengan mock). **[BLOKIR C1]** menunggu akun AWS, kunci Bedrock, dan server (#54). **[STRETCH]** dikerjakan setelah F1-F5 dan deploy.
 
 ## Ringkasan beban
 
 | Orang | Peran | Jumlah tugas | Isi utama |
 |---|---|---|---|
-| Adnan | Software, Cloud, AI Engineer | 25 (A 12, C 8, I 5) | Seluruh backend, Azure (IaC, deploy, logging), AI (prompt, narasi, evaluasi) |
+| Adnan | Software, Cloud, AI Engineer | 25 (A 12, C 8, I 5) | Seluruh backend, AWS (Docker Compose, deploy, logging), AI (prompt, narasi, evaluasi) |
 | Arin | Project Manager, Software Engineer | 6 | Rute PATCH rekomendasi, halaman `/rekomendasi` dan `/profil`, dokumentasi + demo, verifikasi data warung |
 | Rida | UI/UX Designer, Software Engineer | 7 | Slicing UI, layout `(app)`, halaman `/catat`, `/beranda` dan `/tren`, ikon PWA, usability testing |
 
@@ -29,7 +29,7 @@ Pembagian frontend: seluruh UI dikerjakan Rida dan Arin karena UI/UX sedang dike
 3. **Fase 2, setelah C1:** C8, I4 jalan langsung, tes E2E, D5, R4 (laporan akurasi).
 4. **Fase 3, stretch:** A13, A14, I5.
 
-Dependensi kritis: A4 membuka halaman milik Arin dan Rida. C1 membuka semua pekerjaan Azure nyata.
+Dependensi kritis: A4 membuka halaman milik Arin dan Rida. C1 membuka semua pekerjaan AWS nyata.
 
 ---
 
@@ -52,28 +52,28 @@ Dependensi kritis: A4 membuka halaman milik Arin dan Rida. C1 membuka semua peke
 
 ## Adnan: Cloud Engineer (C)
 
-Azure belum ada subscription, jadi C2-C7 berupa kode dan IaC yang divalidasi lokal. Yang menyentuh Azure sungguhan ada di C8.
+Rencana pindah dari Azure ke AWS (tidak ada kredit Azure; akun AWS Free Plan). C2-C7 sudah selesai sebagai kode yang diuji lokal dengan Podman (image, compose). Yang menyentuh AWS sungguhan ada di C8.
 
 | ID | Tugas | Status | Issue |
 |---|---|---|---|
-| C1 | Dapatkan subscription Azure (cek Azure for Students atau kredit lain), cek akses model Azure OpenAI di region target, pasang `az` CLI dan Bicep, budget alert | MANUAL, membuka semua C nyata | #54 |
-| C2 | IaC `infra/main.bicep` + `infra/README.md` + `infra/deploy.sh`: App Service Linux Node 22, PostgreSQL Flexible, Azure OpenAI + deployment, Maps, Document Intelligence, Storage privat, Application Insights + Log Analytics. Validasi `az bicep build` | SEKARANG (tanpa apply) | #55 |
-| C3 | `.github/workflows/deploy.yml`: `needs` build, OIDC `azure/login`, `prisma migrate deploy`, `azure/webapps-deploy`. `workflow_dispatch` dulu supaya tidak merah | SEKARANG | #15 |
-| C4 | Next.js untuk App Service: `next.config.ts` (`output: "standalone"`), startup command, `/api/health` | SEKARANG | #15 |
-| C5 | Prisma produksi: `sslmode=require`, batas pool di `lib/db.ts`, urutan migrate didokumentasikan | SEKARANG | #15 |
-| C6 | `lib/logger.ts` JSON + `request_id`, tanpa password/cookie/`teks_input` utuh; `instrumentation.ts` siap Application Insights | SEKARANG | #56 |
-| C7 | Lengkapi `.env.example` (`APPLICATIONINSIGHTS_CONNECTION_STRING`, dll.), perbarui architecture bagian 14 bila berubah, lengkapi cakupan #33 | SEKARANG | #33 |
-| C8 | Eksekusi: provisioning, app settings, `migrate deploy`, seed sekali, deploy pertama, smoke test, budget alert | BLOKIR C1 | #33, #34, #15 |
+| C1 | Siapkan AWS: cek syarat Free Plan (Lightsail/EC2 dan Bedrock boleh dipakai, masa kredit), budget alert, kunci API Bedrock + akses model Nova, instance Ubuntu 2 GB + IP statis | MANUAL, membuka semua C nyata | #54 |
+| C2 | Infra satu mesin: `Dockerfile`, `infra/aws/compose.yml` (db, migrate, app, Caddy), `setup-server.sh`, `deploy.sh`, `infra/aws/README.md`. Diuji lokal dengan Podman | SELESAI (belum diuji di AWS) | #55 |
+| C3 | `.github/workflows/deploy.yml`: gerbang CI lalu SSH ke `deploy.sh <sha>`. `workflow_dispatch` saja | SELESAI (belum pernah jalan) | #15 |
+| C4 | Next.js standalone: `output: "standalone"`, image Docker, `/api/health` sebagai healthcheck | SELESAI | #15 |
+| C5 | Prisma produksi: batas pool di `lib/db.ts`, urutan migrate (layanan `migrate` di compose), `sslmode=require` bila DB terpisah | SELESAI | #15 |
+| C6 | `lib/logger.ts` JSON + `request_id`, tanpa password/cookie/`teks_input` utuh, kunci Bearer diredaksi. Log lewat `docker compose logs` | SELESAI | #56 |
+| C7 | `.env.example`, `infra/aws/env.example`, architecture bagian 14 | SELESAI | #33 |
+| C8 | Eksekusi: buat server, isi `infra/aws/.env`, `deploy.sh`, seed sekali, smoke test, set variabel GitHub `production`, backup `pg_dump` + uji pemulihan, tes Caddy dengan domain | BLOKIR C1 | #33, #34, #15 |
 
 ## Adnan: AI Engineer (I)
 
 | ID | Tugas | Status | Issue |
 |---|---|---|---|
-| I1 | Hardening prompt dan klien `lib/azure/openai.ts`: pembatas `teks_input`, skema ketat, verifikasi timeout 10 detik + satu retry + `max_tokens` + temperature rendah, `model_versi` | SEKARANG (mock fetch) | #57 |
+| I1 | Hardening prompt dan klien `lib/ai/bedrock.ts`: pembatas `teks_input`, skema ketat, verifikasi timeout 10 detik + satu retry + `max_tokens` + temperature rendah, `model_versi` | SEKARANG (mock fetch) | #57 |
 | I2 | Ambang keyakinan rendah: konstanta, penanda di respons meals dan UI | SEKARANG | #10 |
 | I3 | `narasiPolaDariAgregat`: maks tiga kalimat, tanpa istilah medis, validasi pasca-keluaran, template cadangan | SEKARANG (live BLOKIR C1) | #49 |
-| I4 | Dataset 30-40 makanan lokal `docs/eval-estimasi.csv` + `scripts/eval-estimasi.ts` + laporan akurasi apa adanya | skrip SEKARANG; jalan live BLOKIR C1 | #58 |
-| I5 | Parser OCR struk `lib/azure/docintel.ts` + fallback input manual | STRETCH; live BLOKIR C1 | #17 |
+| I4 | Dataset 30-40 makanan lokal `docs/eval-estimasi.csv` + `scripts/eval-estimasi.ts` + laporan akurasi apa adanya. Akurasi Nova belum diukur | skrip SELESAI; jalan live BLOKIR C1 | #58 |
+| I5 | Parser OCR struk (rencana: Amazon Textract) + fallback input manual | STRETCH; live BLOKIR C1 | #17 |
 
 ---
 
@@ -136,3 +136,10 @@ Azure belum ada subscription, jadi C2-C7 berupa kode dan IaC yang divalidasi lok
 | #62 | R5 | Arin |
 | #63 | D2 | Rida |
 | #64 | D4 | Rida |
+
+## Tindak lanjut migrasi Azure ke AWS
+
+- Uji sungguhan ke Bedrock setelah kunci ada: ID model/inference profile per region, `toolChoice: any` untuk Nova, kuota, dan apakah Free Plan mengizinkannya. Lalu `npm run eval:estimasi`.
+- Toleransi angka pada validasi narasi (`periksaNarasi`, `< 0.051`) menerima angka dua desimal yang tidak ada di data (mis. 3,45 untuk 3,4). Perketat ke pencocokan hampir-eksak.
+- Env S1 (`AZURE_DOCINTEL_*`, `AZURE_STORAGE_CONNECTION_STRING`) di `.env.example` belum diganti; pilih padanan AWS saat S1 dikerjakan.
+- `usecase-diagram.png` dan `erd.drawio` masih memuat nama layanan Azure.
