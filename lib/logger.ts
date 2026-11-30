@@ -2,8 +2,8 @@
  * Logger terstruktur (docs/architecture.md bagian 15).
  *
  * Satu entri = satu baris JSON dengan `level`, `pesan`, `waktu`, `request_id`,
- * lalu konteks tambahan. Azure App Service menangkap stdout/stderr, dan
- * Application Insights/Log Analytics dapat mengurai baris JSON ini.
+ * lalu konteks tambahan. Docker menangkap stdout/stderr (`docker compose logs`),
+ * dan penyimpan log mana pun dapat mengurai baris JSON ini.
  *
  * Aturan keras: log tidak pernah memuat password, isi cookie, header
  * Authorization, rahasia, maupun `teks_input` utuh. Setiap konteks dilewatkan
@@ -141,7 +141,7 @@ export function buatRequestId(): string {
 }
 
 /**
- * Memakai `x-request-id` dari permintaan masuk (mis. dari proxy Azure) bila
+ * Memakai `x-request-id` dari permintaan masuk (mis. dari proxy) bila
  * bentuknya aman; selain itu membuat yang baru. Nilai dari klien tidak
  * dipercaya mentah-mentah supaya tidak bisa menyisipkan baris palsu ke log.
  */

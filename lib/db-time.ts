@@ -12,7 +12,7 @@
  * SELALU baca/tulis kolom TIME lewat kedua fungsi ini. JANGAN pernah pakai
  * `new Date(y, m, d, h, m)` atau `Date.getHours()`/`getMinutes()` langsung
  * pada kolom ini -- itu memakai jam lokal proses, yang bisa WIB di mesin
- * pengembang tapi UTC di Azure App Service/GitHub Actions, membuat nilai
+ * pengembang tapi UTC di server produksi dan GitHub Actions, membuat nilai
  * yang benar-benar tersimpan di database berbeda untuk input yang sama
  * tergantung TZ server yang kebetulan memprosesnya (lihat issue #44).
  */

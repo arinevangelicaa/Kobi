@@ -1,0 +1,85 @@
+# Kobi di satu mesin (Lightsail atau EC2): Postgres + migrasi + aplikasi + Caddy.
+#
+# Jalankan dari akar repo:
+#   docker compose -f infra/aws/compose.yml --env-file infra/aws/.env up -d --build
+# Variabel ada di infra/aws/env.example. Postgres TIDAK dibuka ke luar mesin;
+# hanya Caddy (80/443) yang menerima lalu lintas. Catatan: port yang dipublish
+# Docker menembus ufw, jadi jangan menambah `ports:` pada db/app.
+name: kobi
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kobi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: kobi
+    volumes:
+      - kobi-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kobi -d kobi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Berjalan sekali lalu berhenti. Memakai tahap builder karena Prisma CLI
+  # hanya ada di sana.
+  migrate:
+    build:
+      context: ../..
+      target: builder
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://kobi:${POSTGRES_PASSWORD}@db:5432/kobi
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: ../..
+      target: runner
+    restart: unless-stopped
+    environment:
+      # Daftar eksplisit (bukan env_file) supaya app tidak menerima variabel
+      # yang tidak dibutuhkan. Satu mesin lewat jaringan internal compose,
+      # jadi DATABASE_URL tanpa sslmode.
+      DATABASE_URL: postgresql://kobi:${POSTGRES_PASSWORD}@db:5432/kobi
+      AUTH_SECRET: ${AUTH_SECRET:?isi AUTH_SECRET}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-apac.amazon.nova-lite-v1:0}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Kosong = melayani HTTP biasa di port 80 (akses lewat IP). Isi nama domain
+      # untuk HTTPS otomatis (Let's Encrypt).
+      KOBI_DOMAIN: ${KOBI_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  kobi-pgdata:
+  caddy-data:
+  caddy-config:

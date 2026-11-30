@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.codegraph
+.next
+node_modules
+w11
+docs
+infra
+tests
+*.md
+.env*
+!.env.example
+tsconfig.tsbuildinfo

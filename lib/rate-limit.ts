@@ -9,7 +9,7 @@
  * memperpanjang masa tunggunya sendiri.
  *
  * KETERBATASAN: penyimpanan ada di memori proses. Keadaan TIDAK dibagi antar
- * instance App Service dan hilang saat proses restart, sehingga batas efektif
+ * instance server dan hilang saat proses restart, sehingga batas efektif
  * berlaku per instance (N instance = hingga N kali batas). Ini dapat diterima
  * karena MVP berjalan di satu instance (docs/architecture.md bagian 17);
  * bila nanti autoscale, pindahkan penyimpanan ke Redis/Postgres dengan API

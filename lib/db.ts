@@ -12,7 +12,7 @@ export const POOL_MAX_DEFAULT = 5;
 
 /**
  * Batas atas DATABASE_POOL_MAX. Nilai lebih besar dipotong, karena PostgreSQL
- * tier kecil hanya mengizinkan puluhan koneksi total dan App Service dapat
+ * tier kecil hanya mengizinkan puluhan koneksi total dan beberapa instance dapat
  * menjalankan beberapa instance.
  */
 export const POOL_MAX_BATAS = 50;
