@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, beforeEach, vi } from "vitest";
 
-import { _resetCacheUntukTest } from "@/lib/azure/maps";
 import { prisma } from "@/lib/db";
 import { resetPembatasLaju } from "@/lib/rate-limit";
 
@@ -32,14 +31,13 @@ export async function kosongkanDb() {
 
 /**
  * Dipanggil sekali di tingkat atas berkas tes. Sebelum tiap tes: tabel kosong,
- * pembatas laju dan cache Azure Maps di memori direset, tidak ada sesi login.
+ * pembatas laju di memori direset, tidak ada sesi login.
  * Sesudahnya: `fetch` tiruan dilepas. Setelah berkas selesai: koneksi ditutup.
  */
 export function pakaiDbBersih() {
   beforeEach(async () => {
     await kosongkanDb();
     resetPembatasLaju();
-    _resetCacheUntukTest();
     masukSebagai(null);
   });
 

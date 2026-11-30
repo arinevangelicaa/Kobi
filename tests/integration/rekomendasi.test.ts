@@ -77,12 +77,12 @@ const minta = (body: Record<string, unknown>) =>
     }),
   );
 
-describe("POST /api/recommendations (Haversine karena Azure Maps tidak dikonfigurasi)", () => {
+describe("POST /api/recommendations (jarak Haversine)", () => {
   it("menyaring vendor/menu dari DB, memakai jarak estimasi, dan menyimpan baris recommendations", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
     const katalog = await siapkanKatalog();
-    // Azure Maps tidak dikonfigurasi, jadi tidak boleh ada panggilan jaringan sama sekali.
+    // Jarak dihitung lokal (Haversine), jadi tidak boleh ada panggilan jaringan sama sekali.
     const fetchTiruan = vi.fn(async () => {
       throw new Error("tidak boleh memanggil jaringan");
     });

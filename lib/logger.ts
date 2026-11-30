@@ -48,7 +48,7 @@ function normalisasiKunci(kunci: string): string {
 
 export function apakahKunciSensitif(kunci: string): boolean {
   const norm = normalisasiKunci(kunci);
-  // Akhiran "key" menangkap AZURE_MAPS_KEY dan AZURE_DOCINTEL_KEY yang tidak
+  // Akhiran "key" menangkap nama seperti AZURE_DOCINTEL_KEY yang tidak
   // mengandung potongan lain di daftar.
   return norm.endsWith("key") || POTONGAN_KUNCI_SENSITIF.some((potongan) => norm.includes(potongan));
 }
@@ -62,8 +62,8 @@ const KREDENSIAL_URL = /([a-z][a-z0-9+.-]*:\/\/)[^\s/?#]*@/gi;
 // Connection string gaya ADO/Azure: Password=...; AccountKey=...; SharedAccessSignature=...
 const KREDENSIAL_KUNCI_NILAI = /(password|pwd|accountkey|sharedaccesssignature)=[^;\s]*/gi;
 
-// Kunci di query string, mis. Azure Maps `...&subscription-key=XYZ&travelMode=...`
-// (lib/azure/maps.ts). Berhenti di `&`, spasi, atau `;`.
+// Kunci di query string, mis. `...?api-version=1&subscription-key=XYZ&mode=...`.
+// Berhenti di `&`, spasi, atau `;`.
 const KREDENSIAL_QUERY = /((?:subscription-key|api-key|apikey|sig)=)[^&\s;]*/gi;
 
 // Header gaya `Authorization: Bearer <token>` yang terselip di teks galat.
