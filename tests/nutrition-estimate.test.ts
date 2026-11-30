@@ -1,6 +1,7 @@
+import { bodyBedrock } from "./bedrock-balasan";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ENV_KEYS = ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"] as const;
+const ENV_KEYS = ["AWS_REGION", "AWS_BEARER_TOKEN_BEDROCK", "BEDROCK_MODEL_ID"] as const;
 
 describe("dapatkanEstimasiGizi", () => {
   const originalEnv = { ...process.env };
@@ -17,7 +18,7 @@ describe("dapatkanEstimasiGizi", () => {
     vi.resetModules();
   });
 
-  it("mengembalikan status tanpa_estimasi saat Azure OpenAI belum terprovisioning", async () => {
+  it("mengembalikan status tanpa_estimasi saat Bedrock belum terprovisioning", async () => {
     const { dapatkanEstimasiGizi } = await import("@/lib/services/nutrition-estimate");
 
     const hasil = await dapatkanEstimasiGizi("nasi telur dan es teh");
@@ -26,17 +27,13 @@ describe("dapatkanEstimasiGizi", () => {
   });
 
   it("memetakan balasan model ke bentuk siap simpan, termasuk model_versi", async () => {
-    process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
-    process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-    process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
+    process.env.AWS_REGION = "ap-southeast-1";
+    process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+    process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
 
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
+      json: async () => bodyBedrock("estimasi_gizi", {
                 items: [{ nama: "nasi putih", porsi: "1 piring" }],
                 kalori_estimasi: 520.4,
                 protein_g: 14.5,
@@ -46,10 +43,6 @@ describe("dapatkanEstimasiGizi", () => {
                 estimasi_harga: 12000.9,
                 tingkat_keyakinan: 0.72,
               }),
-            },
-          },
-        ],
-      }),
     }) as unknown as typeof fetch;
 
     const { dapatkanEstimasiGizi } = await import("@/lib/services/nutrition-estimate");
@@ -58,23 +51,19 @@ describe("dapatkanEstimasiGizi", () => {
     if (hasil.status !== "berhasil") throw new Error("harus berhasil");
     expect(hasil.estimasi.kalori_estimasi).toBe(520); // dibulatkan
     expect(hasil.estimasi.protein_g).toBe(14.5);
-    expect(hasil.estimasi.model_versi).toBe("gpt-kobi@prompt-v2-2026-11-21");
+    expect(hasil.estimasi.model_versi).toBe("amazon.nova-lite-v1:0@prompt-v3-2026-11-30");
     expect(hasil.estimasi_harga).toBe(12001); // dibulatkan
     expect(hasil.items).toEqual([{ nama: "nasi putih", porsi: "1 piring" }]);
   });
 
   it("membatasi tingkat_keyakinan ke rentang 0..1 walau model membalas di luar rentang", async () => {
-    process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
-    process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-    process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
+    process.env.AWS_REGION = "ap-southeast-1";
+    process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+    process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
 
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
+      json: async () => bodyBedrock("estimasi_gizi", {
                 items: [],
                 kalori_estimasi: 100,
                 protein_g: 1,
@@ -84,10 +73,6 @@ describe("dapatkanEstimasiGizi", () => {
                 estimasi_harga: 1000,
                 tingkat_keyakinan: 1.5, // halusinasi model, di luar rentang
               }),
-            },
-          },
-        ],
-      }),
     }) as unknown as typeof fetch;
 
     const { dapatkanEstimasiGizi } = await import("@/lib/services/nutrition-estimate");

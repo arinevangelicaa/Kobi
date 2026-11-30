@@ -3,10 +3,9 @@
  *
  * 1. Pengaman: menolak berjalan bila DATABASE_URL bukan basis data uji lokal,
  *    karena tes membersihkan tabel (TRUNCATE) dan tidak boleh sampai menyentuh
- *    basis data pengembang atau Azure.
- * 2. Memastikan tidak ada panggilan Azure sungguhan: Azure Maps dinonaktifkan
- *    (rekomendasi jatuh ke Haversine) dan Azure OpenAI diberi kredensial palsu
- *    yang hanya cocok dengan `fetch` tiruan (lihat helpers.ts).
+ *    basis data pengembang atau produksi.
+ * 2. Memastikan tidak ada panggilan model sungguhan: Bedrock diberi kredensial
+ *    palsu yang hanya cocok dengan `fetch` tiruan (lihat helpers.ts).
  * 3. Memotong `@/lib/auth` supaya `auth()` mengembalikan pengguna uji.
  */
 
@@ -27,9 +26,9 @@ delete process.env.AZURE_MAPS_KEY;
 
 // Kredensial palsu. `fetch` global selalu diganti tiruan di tes yang memanggil
 // estimasi; titik akhir `.invalid` tidak pernah bisa di-resolve sungguhan.
-process.env.AZURE_OPENAI_ENDPOINT = "https://azure-tiruan.invalid";
-process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-process.env.AZURE_OPENAI_DEPLOYMENT = "deployment-uji";
+process.env.AWS_REGION = "ap-southeast-1";
+process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
 
 beforeEach(() => {
   // Pesan warn/log dari logger aplikasi hanya bising di keluaran tes. console.error

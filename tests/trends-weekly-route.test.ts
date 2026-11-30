@@ -1,3 +1,4 @@
+import { bodyBedrock } from "./bedrock-balasan";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authMock = vi.fn();
@@ -28,9 +29,9 @@ beforeEach(() => {
   authMock.mockReset();
   findManyMock.mockReset();
   resetPembatasLaju();
-  delete process.env.AZURE_OPENAI_ENDPOINT;
-  delete process.env.AZURE_OPENAI_API_KEY;
-  delete process.env.AZURE_OPENAI_DEPLOYMENT;
+  delete process.env.AWS_REGION;
+  delete process.env.AWS_BEARER_TOKEN_BEDROCK;
+  delete process.env.BEDROCK_MODEL_ID;
 });
 
 afterEach(() => {
@@ -100,21 +101,14 @@ describe("GET /api/trends/weekly", () => {
   });
 
   it("memakai narasi model bila lolos validasi", async () => {
-    process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
-    process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-    process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
+    process.env.AWS_REGION = "ap-southeast-1";
+    process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+    process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
     authMock.mockResolvedValue({ user: { id: "u1" } });
     findManyMock.mockResolvedValue([baris(2, 2, 5), baris(3, 3, 6), baris(4, 4, 15)]);
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [
-          {
-            finish_reason: "stop",
-            message: { content: JSON.stringify({ kalimat: ["Minggu ini Anda mengisi 3 check-in."] }) },
-          },
-        ],
-      }),
+      json: async () => bodyBedrock("narasi_pola", { kalimat: ["Minggu ini Anda mengisi 3 check-in."] }),
     }) as unknown as typeof fetch;
 
     const body = await (await GET(req("?minggu=2026-11-18"))).json();

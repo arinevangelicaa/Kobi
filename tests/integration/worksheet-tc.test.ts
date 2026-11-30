@@ -34,7 +34,7 @@ import {
   masukSebagai,
   pakaiDbBersih,
   paramsId,
-  pasangAzureOpenAI,
+  pasangBedrock,
   patch,
   post,
   prisma,
@@ -133,7 +133,7 @@ describe("Login", () => {
 describe("Catat makan", () => {
   it("TC-06 [positif] teks makanan valid dan AI berhasil: 201, catatan dan estimasi gizi tersimpan", async () => {
     const user = await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const res = await catat({ teks_input: "nasi telur dadar", waktu_makan: SIANG_WIB });
 
@@ -147,18 +147,18 @@ describe("Catat makan", () => {
 
   it("TC-07 [negatif] teks makanan kosong: 400 VALIDATION_ERROR dan tidak ada catatan", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
 
     const res = await catat({ teks_input: "   " });
 
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     expect(await prisma.mealLog.count()).toBe(0);
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
   });
 
   it("TC-08 [negatif] mencatat makan tanpa login: 401 UNAUTHORIZED", async () => {
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const res = await catat({ teks_input: "nasi goreng" });
 
@@ -169,7 +169,7 @@ describe("Catat makan", () => {
 
   it("TC-09 [positif] layanan AI gagal (HTTP 500): catatan tetap tersimpan, 201 dengan estimasi_tertunda", async () => {
     const user = await penggunaDenganTarget();
-    pasangAzureOpenAI("http500");
+    pasangBedrock("http500");
 
     const res = await catat({ teks_input: "nasi goreng", waktu_makan: SIANG_WIB });
 
@@ -183,18 +183,18 @@ describe("Catat makan", () => {
 
   it("TC-10 [negatif] teks makanan 501 karakter (melebihi batas 500): 400 dan AI tidak dipanggil", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
 
     const res = await catat({ teks_input: "a".repeat(501) });
 
     expect(res.status).toBe(400);
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
     expect(await prisma.mealLog.count()).toBe(0);
   });
 
   it("TC-11 [negatif] total harga negatif: 400 VALIDATION_ERROR", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const res = await catat({ teks_input: "nasi goreng", total_harga: -5000 });
 
@@ -211,7 +211,7 @@ describe("Catat makan", () => {
 describe("Gizi harian", () => {
   it("TC-12 [positif] hari berisi dua catatan: asupan sama dengan jumlah estimasi dan kesenjangan = target - asupan", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
     await catat({ teks_input: "nasi telur", waktu_makan: "2026-11-21T08:00:00+07:00" });
     await catat({ teks_input: "ayam geprek", waktu_makan: "2026-11-21T13:00:00+07:00" });
 
@@ -251,7 +251,7 @@ describe("Gizi harian", () => {
 
   it("TC-15 [positif] batas hari WIB: makan 23:30 WIB masuk hari itu, 00:30 WIB masuk hari berikutnya", async () => {
     const user = await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
     await catat({ teks_input: "nasi malam", waktu_makan: "2026-11-21T23:30:00+07:00" });
     await catat({ teks_input: "mi tengah malam", waktu_makan: "2026-11-22T00:30:00+07:00" });
 
@@ -395,7 +395,7 @@ describe("Tren mingguan", () => {
   it("TC-23 [positif] tiga check-in dalam satu minggu: status ok, rata-rata energi dan fokus dihitung benar, disclaimer ada", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     const data = [
       { waktu: "2026-11-16T12:00:00+07:00", e: 5, f: 2 },
       { waktu: "2026-11-18T12:00:00+07:00", e: 3, f: 3 },
@@ -484,11 +484,11 @@ describe("Kelola jadwal kuliah", () => {
 describe("Reproses estimasi", () => {
   it("TC-26 [positif] AI pulih setelah gagal: reproses melengkapi estimasi catatan yang tertunda", async () => {
     const user = await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("http500");
+    const model = pasangBedrock("http500");
     const dibuat = await (await catat({ teks_input: "nasi goreng", waktu_makan: SIANG_WIB })).json();
     expect(dibuat.estimasi_tertunda).toBe(true);
 
-    azure.atur("berhasil");
+    model.atur("berhasil");
     const id = dibuat.meal.id as string;
     const res = await estimatePost(buatRequest("POST", `/api/meals/${id}/estimate`), paramsId(id));
 

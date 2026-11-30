@@ -1,11 +1,11 @@
 /**
- * Evaluasi estimasi gizi Azure OpenAI terhadap acuan manual (issue #58).
+ * Evaluasi estimasi gizi Bedrock terhadap acuan manual (issue #58).
  *
  * Jalankan:  npm run eval:estimasi
  *
- * Memanggil Azure OpenAI sungguhan (berbayar, memakai kuota), jadi TIDAK
- * dijalankan di CI. Butuh AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, dan
- * AZURE_OPENAI_DEPLOYMENT di env atau .env. Bila belum lengkap, skrip keluar
+ * Memanggil Bedrock sungguhan (berbayar, memakai kuota), jadi TIDAK
+ * dijalankan di CI. Butuh AWS_REGION, AWS_BEARER_TOKEN_BEDROCK, dan
+ * BEDROCK_MODEL_ID di env atau .env. Bila belum lengkap, skrip keluar
  * dengan pesan jelas tanpa memanggil apa pun.
  *
  * Perhitungan metrik ada di scripts/eval-metrics.ts (murni dan diuji unit).
@@ -17,7 +17,7 @@ import path from "node:path";
 import { dapatkanEstimasiGizi } from "../lib/services/nutrition-estimate";
 import { formatRingkasan, hitungMetrik, parseCsvAcuan, type HasilBaris } from "./eval-metrics";
 
-const ENV_WAJIB = ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"] as const;
+const ENV_WAJIB = ["AWS_REGION", "AWS_BEARER_TOKEN_BEDROCK", "BEDROCK_MODEL_ID"] as const;
 const JEDA_ANTAR_PANGGILAN_MS = 300;
 const BERKAS_CSV = path.resolve(__dirname, "../docs/eval-estimasi.csv");
 
@@ -29,8 +29,8 @@ async function utama(): Promise<number> {
   const kurang = ENV_WAJIB.filter((k) => !process.env[k]);
   if (kurang.length > 0) {
     console.error(
-      `Evaluasi dibatalkan: env Azure OpenAI belum lengkap (${kurang.join(", ")} belum diset).\n` +
-        "Isi nilainya di .env (lihat .env.example) setelah resource Azure OpenAI tersedia (issue #33), lalu jalankan ulang.",
+      `Evaluasi dibatalkan: env Bedrock belum lengkap (${kurang.join(", ")} belum diset).\n` +
+        "Isi nilainya di .env (lihat .env.example) setelah kunci API Bedrock dibuat, lalu jalankan ulang.",
     );
     return 1;
   }
@@ -66,7 +66,7 @@ async function utama(): Promise<number> {
   // Kunci salah, 403, atau jaringan putus membuat semua baris "TANPA ESTIMASI".
   // Jangan keluar 0 seolah evaluasi lulus padahal tidak ada hasil sama sekali.
   if (hasil.every((h) => h.estimasi === null)) {
-    console.error("\nEvaluasi gagal: tidak ada satu pun estimasi berhasil. Cek kunci, endpoint, dan deployment Azure OpenAI.");
+    console.error("\nEvaluasi gagal: tidak ada satu pun estimasi berhasil. Cek kunci API, region, dan ID model Bedrock.");
     return 1;
   }
   return 0;

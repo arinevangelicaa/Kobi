@@ -14,7 +14,7 @@
 
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import type { ItemMakanan } from "@/lib/azure/openai";
+import type { ItemMakanan } from "@/lib/ai/bedrock";
 import {
   dapatkanEstimasiGizi,
   type EstimasiGiziUntukDb,

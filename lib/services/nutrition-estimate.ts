@@ -2,7 +2,7 @@
  * F2 - Orkestrasi estimasi gizi dari catatan makan teks bebas.
  *
  * Lihat docs/architecture.md bagian 8.2 dan 9.1. Modul ini murni: tidak
- * menyentuh Prisma, hanya memanggil lib/azure/openai.ts dan membentuk hasil
+ * menyentuh Prisma, hanya memanggil lib/ai/bedrock.ts dan membentuk hasil
  * siap simpan. Pemanggil (nanti POST /api/meals, issue #9) yang
  * bertanggung jawab menulis ke tabel meal_logs dan nutrition_estimates.
  *
@@ -10,7 +10,7 @@
  * membuat POST /api/meals sebagai tempat memanggilnya. Lihat issue #10.
  */
 
-import { estimasiGiziDariTeks, namaModelVersi, type ItemMakanan } from "@/lib/azure/openai";
+import { estimasiGiziDariTeks, namaModelVersi, type ItemMakanan } from "@/lib/ai/bedrock";
 
 export interface EstimasiGiziUntukDb {
   kalori_estimasi: number;

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { POST as estimatePost } from "@/app/api/meals/[id]/estimate/route";
 import { GET as mealsGet, POST as mealsPost } from "@/app/api/meals/route";
 import { GET as dailyGet } from "@/app/api/nutrition/daily/route";
-import { namaModelVersi } from "@/lib/azure/openai";
+import { namaModelVersi } from "@/lib/ai/bedrock";
 import { BATAS } from "@/lib/rate-limit";
 
 import {
@@ -14,7 +14,7 @@ import {
   masukSebagai,
   pakaiDbBersih,
   paramsId,
-  pasangAzureOpenAI,
+  pasangBedrock,
   post,
   prisma,
 } from "./helpers";
@@ -49,7 +49,7 @@ const estimasiUlang = (id: string) =>
 describe("catat makan: estimasi AI berhasil", () => {
   it("POST /api/meals menyimpan meal_logs dan nutrition_estimates dalam satu alur", async () => {
     const user = await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
 
     const res = await catat({ teks_input: "nasi telur dadar", waktu_makan: SIANG_WIB });
     expect(res.status).toBe(201);
@@ -76,7 +76,7 @@ describe("catat makan: estimasi AI berhasil", () => {
         model_versi: namaModelVersi(),
       },
     });
-    expect(azure.panggilan).toBe(1);
+    expect(model.panggilan).toBe(1);
 
     // Baris nyata di kedua tabel, dan user_id berasal dari sesi.
     const meal = await prisma.mealLog.findUniqueOrThrow({
@@ -97,7 +97,7 @@ describe("catat makan: estimasi AI berhasil", () => {
 
   it("total_harga dari pengguna (termasuk 0) tidak ditimpa estimasi model", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const a = await (await catat({ teks_input: "nasi", waktu_makan: SIANG_WIB, total_harga: 12000 })).json();
     const b = await (await catat({ teks_input: "air putih", waktu_makan: SIANG_WIB, total_harga: 0 })).json();
@@ -108,7 +108,7 @@ describe("catat makan: estimasi AI berhasil", () => {
 
   it("keyakinan rendah ditandai tetapi tetap tersimpan dan dihitung", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI().aturEstimasi({ tingkat_keyakinan: 0.3 });
+    pasangBedrock().aturEstimasi({ tingkat_keyakinan: 0.3 });
 
     const badan = await (await catat({ teks_input: "makanan misterius", waktu_makan: SIANG_WIB })).json();
 
@@ -119,7 +119,7 @@ describe("catat makan: estimasi AI berhasil", () => {
 
   it("GET /api/nutrition/daily menghitung asupan dan gap dengan benar dari dua catatan", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     await catat({ teks_input: "nasi telur", waktu_makan: SIANG_WIB });
     await catat({ teks_input: "nasi telur lagi", waktu_makan: "2026-11-21T19:00:00+07:00" });
@@ -155,7 +155,7 @@ describe("catat makan: estimasi AI berhasil", () => {
 
   it("GET /api/meals?tanggal= memuat catatan hari itu (terbaru dulu) dan tidak memuat hari lain", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const pagi = await (await catat({ teks_input: "bubur", waktu_makan: "2026-11-21T07:00:00+07:00" })).json();
     const malam = await (await catat({ teks_input: "nasi goreng", waktu_makan: "2026-11-21T20:00:00+07:00" })).json();
@@ -178,7 +178,7 @@ describe("catat makan: estimasi AI berhasil", () => {
 
   it("GET /api/meals tanpa tanggal memuat catatan hari ini (WIB)", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     // Waktu dibekukan di tengah hari WIB: POST (default "sekarang") dan GET
     // ("hari ini") tidak boleh terbelah oleh pergantian hari saat tes jalan
@@ -195,8 +195,8 @@ describe("catat makan: estimasi AI berhasil", () => {
     }
   });
 
-  it("401 tanpa sesi, 400 untuk input salah; tidak ada yang tersimpan dan Azure tidak dipanggil", async () => {
-    const azure = pasangAzureOpenAI();
+  it("401 tanpa sesi, 400 untuk input salah; tidak ada yang tersimpan dan Bedrock tidak dipanggil", async () => {
+    const model = pasangBedrock();
 
     expect((await catat({ teks_input: "nasi" })).status).toBe(401);
 
@@ -208,12 +208,12 @@ describe("catat makan: estimasi AI berhasil", () => {
     expect(tanggalSalah.status).toBe(400);
 
     expect(await prisma.mealLog.count()).toBe(0);
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
   });
 
   it("POST /api/meals memberi 429 setelah melewati batas", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     for (let i = 0; i < BATAS.catatMakan.maks; i++) {
       expect((await catat({ teks_input: `makan ${i}`, waktu_makan: SIANG_WIB })).status).toBe(201);
@@ -227,9 +227,9 @@ describe("catat makan: estimasi AI berhasil", () => {
 });
 
 describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
-  it("Azure membalas 500: catatan tetap tersimpan, estimasi_tertunda, tanpa baris nutrition_estimates", async () => {
+  it("Bedrock membalas 500: catatan tetap tersimpan, estimasi_tertunda, tanpa baris nutrition_estimates", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("http500");
+    const model = pasangBedrock("http500");
 
     const res = await catat({ teks_input: "soto ayam", waktu_makan: SIANG_WIB, total_harga: 14000 });
     expect(res.status).toBe(201);
@@ -240,7 +240,7 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(badan.meal.estimasi_tertunda).toBe(true);
     expect(badan.items).toEqual([]);
     // Klien membuat satu retry untuk 5xx.
-    expect(azure.panggilan).toBe(2);
+    expect(model.panggilan).toBe(2);
 
     expect(await prisma.mealLog.count()).toBe(1);
     expect(await prisma.nutritionEstimate.count()).toBe(0);
@@ -256,20 +256,20 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(riwayat.meals[0]).toMatchObject({ estimasi_tertunda: true, estimasi: null });
   });
 
-  it("timeout Azure juga menghasilkan catatan tertunda (tanpa retry)", async () => {
+  it("timeout Bedrock juga menghasilkan catatan tertunda (tanpa retry)", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("timeout");
+    const model = pasangBedrock("timeout");
 
     const badan = await (await catat({ teks_input: "pecel lele", waktu_makan: SIANG_WIB })).json();
 
     expect(badan.estimasi_tertunda).toBe(true);
-    expect(azure.panggilan).toBe(1);
+    expect(model.panggilan).toBe(1);
     expect(await prisma.nutritionEstimate.count()).toBe(0);
   });
 
-  it("balasan Azure di luar skema (kalori absurd) ditolak: catatan tertunda, bukan angka karangan", async () => {
+  it("balasan Bedrock di luar skema (kalori absurd) ditolak: catatan tertunda, bukan angka karangan", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI().aturEstimasi({ kalori_estimasi: 999_999 });
+    pasangBedrock().aturEstimasi({ kalori_estimasi: 999_999 });
 
     const badan = await (await catat({ teks_input: "nasi", waktu_makan: SIANG_WIB })).json();
 
@@ -277,17 +277,17 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(await prisma.nutritionEstimate.count()).toBe(0);
   });
 
-  it("POST /api/meals/[id]/estimate mengisi estimasi; panggilan kedua idempoten (sudah_ada) tanpa memanggil Azure", async () => {
+  it("POST /api/meals/[id]/estimate mengisi estimasi; panggilan kedua idempoten (sudah_ada) tanpa memanggil Bedrock", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("timeout");
+    const model = pasangBedrock("timeout");
 
     const tertunda = await (await catat({ teks_input: "gado-gado", waktu_makan: SIANG_WIB })).json();
     expect(tertunda.estimasi_tertunda).toBe(true);
     const id = tertunda.meal.id as string;
 
-    // Azure pulih.
-    azure.atur("berhasil");
-    azure.reset();
+    // Bedrock pulih.
+    model.atur("berhasil");
+    model.reset();
 
     const pertama = await estimasiUlang(id);
     expect(pertama.status).toBe(200);
@@ -296,7 +296,7 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(badan1.estimasi_tertunda).toBe(false);
     expect(badan1.meal.estimasi).toMatchObject({ kalori_estimasi: 520, protein_g: 20 });
     expect(badan1.items).toEqual(ESTIMASI_CONTOH.items);
-    expect(azure.panggilan).toBe(1);
+    expect(model.panggilan).toBe(1);
 
     // Harga kosong saat dicatat: diisi dari estimasi model.
     const baris = await prisma.mealLog.findUniqueOrThrow({ where: { id }, include: { nutrition_estimate: true } });
@@ -308,7 +308,7 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     const badan2 = await kedua.json();
     expect(badan2.status).toBe("sudah_ada");
     expect(badan2.items).toEqual([]);
-    expect(azure.panggilan).toBe(1);
+    expect(model.panggilan).toBe(1);
     expect(await prisma.nutritionEstimate.count()).toBe(1);
 
     // Asupan harian kini ikut menghitung catatan itu.
@@ -317,9 +317,9 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(gizi.asupan.protein_g).toBe(20);
   });
 
-  it("reproses saat Azure masih gagal: tanpa_estimasi, tidak ada baris estimasi, bisa dicoba lagi", async () => {
+  it("reproses saat Bedrock masih gagal: tanpa_estimasi, tidak ada baris estimasi, bisa dicoba lagi", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("timeout");
+    const model = pasangBedrock("timeout");
 
     const { meal } = await (await catat({ teks_input: "rawon", waktu_makan: SIANG_WIB })).json();
 
@@ -328,18 +328,18 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     expect(gagal.estimasi_tertunda).toBe(true);
     expect(await prisma.nutritionEstimate.count()).toBe(0);
 
-    azure.atur("berhasil");
+    model.atur("berhasil");
     expect((await (await estimasiUlang(meal.id)).json()).status).toBe("diproses");
     expect(await prisma.nutritionEstimate.count()).toBe(1);
   });
 
-  it("dua permintaan estimasi ulang bersamaan untuk catatan yang sama: Azure dipanggil sekali, satu baris estimasi", async () => {
+  it("dua permintaan estimasi ulang bersamaan untuk catatan yang sama: Bedrock dipanggil sekali, satu baris estimasi", async () => {
     await penggunaDenganTarget();
-    const azure = pasangAzureOpenAI("timeout");
+    const model = pasangBedrock("timeout");
     const { meal } = await (await catat({ teks_input: "bakso", waktu_makan: SIANG_WIB })).json();
 
-    azure.atur("berhasil");
-    azure.reset();
+    model.atur("berhasil");
+    model.reset();
 
     const [a, b] = await Promise.all([estimasiUlang(meal.id), estimasiUlang(meal.id)]);
     const status = [a.status, b.status].sort();
@@ -348,13 +348,13 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     // dulu, yang kedua melihat estimasi yang sudah ada.
     expect(status[0]).toBe(200);
     expect([200, 409]).toContain(status[1]);
-    expect(azure.panggilan).toBe(1);
+    expect(model.panggilan).toBe(1);
     expect(await prisma.nutritionEstimate.count()).toBe(1);
   });
 
   it("estimasi ulang dibatasi laju per pengguna (429)", async () => {
     await penggunaDenganTarget();
-    pasangAzureOpenAI();
+    pasangBedrock();
     const acak = "3f2b8c1e-9d4a-4e6b-8a1c-2d5f7e9b0a13";
 
     for (let i = 0; i < BATAS.estimasiUlang.maks; i++) {

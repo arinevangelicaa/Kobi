@@ -5,23 +5,19 @@ import {
   estimasiGiziDariTeks,
   namaModelVersi,
   validasiBentukRespons,
-} from "@/lib/azure/openai";
+} from "@/lib/ai/bedrock";
+import { balasanBedrock, bodyBedrock } from "./bedrock-balasan";
 
-const ENV_KEYS = ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"] as const;
+const ENV_KEYS = ["AWS_REGION", "AWS_BEARER_TOKEN_BEDROCK", "BEDROCK_MODEL_ID"] as const;
 
 function setEnvLengkap() {
-  process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
-  process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-  process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
+  process.env.AWS_REGION = "ap-southeast-1";
+  process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+  process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
 }
 
-function buatResponChat(contentObj: unknown) {
-  return {
-    ok: true,
-    json: async () => ({
-      choices: [{ message: { content: JSON.stringify(contentObj) } }],
-    }),
-  };
+function buatResponChat(hasilAlat: unknown) {
+  return balasanBedrock("estimasi_gizi", hasilAlat);
 }
 
 const CONTOH_VALID = {
@@ -50,7 +46,7 @@ describe("estimasiGiziDariTeks", () => {
   });
 
   it("mengembalikan null tanpa memanggil fetch bila env belum lengkap", async () => {
-    process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
+    process.env.AWS_REGION = "ap-southeast-1";
     // sengaja tidak set API_KEY dan DEPLOYMENT
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -81,19 +77,19 @@ describe("estimasiGiziDariTeks", () => {
 
   it("mengembalikan null saat konten pesan kosong", async () => {
     setEnvLengkap();
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [] }) }) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ stopReason: "tool_use", output: { message: { content: [] } } }),
+    }) as unknown as typeof fetch;
 
     const hasil = await estimasiGiziDariTeks("nasi telur");
 
     expect(hasil).toBeNull();
   });
 
-  it("mengembalikan null saat konten bukan JSON valid", async () => {
+  it("mengembalikan null saat hasil alat bukan objek", async () => {
     setEnvLengkap();
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ choices: [{ message: { content: "bukan json{{{" } }] }),
-    }) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue(buatResponChat("bukan json{{{")) as unknown as typeof fetch;
 
     const hasil = await estimasiGiziDariTeks("nasi telur");
 
@@ -120,7 +116,7 @@ describe("estimasiGiziDariTeks", () => {
     expect(hasil).toEqual(CONTOH_VALID);
   });
 
-  it("mengirim teks pengguna dan skema structured output di body permintaan", async () => {
+  it("mengirim teks pengguna, skema alat, dan kunci Bearer di permintaan Converse", async () => {
     setEnvLengkap();
     const fetchMock = vi.fn().mockResolvedValue(buatResponChat(CONTOH_VALID));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -128,15 +124,20 @@ describe("estimasiGiziDariTeks", () => {
     await estimasiGiziDariTeks("nasi telur dan es teh dari warung deket kost");
 
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toContain("gpt-kobi");
-    expect(url).toContain("chat/completions");
+    expect(url).toBe(
+      "https://bedrock-runtime.ap-southeast-1.amazonaws.com/model/amazon.nova-lite-v1%3A0/converse",
+    );
+    expect(init.headers.Authorization).toBe("Bearer kunci-uji");
     const body = JSON.parse(init.body as string);
-    expect(body.messages[1].role).toBe("user");
-    expect(body.messages[1].content).toContain(
+    expect(body.messages[0].role).toBe("user");
+    expect(body.messages[0].content[0].text).toContain(
       "<teks_input>\nnasi telur dan es teh dari warung deket kost\n</teks_input>",
     );
-    expect(body.response_format.type).toBe("json_schema");
-    expect(body.response_format.json_schema.strict).toBe(true);
+    expect(body.toolConfig.toolChoice).toEqual({ tool: { name: "estimasi_gizi" } });
+    const spec = body.toolConfig.tools[0].toolSpec;
+    expect(spec.name).toBe("estimasi_gizi");
+    expect(spec.inputSchema.json.required).toContain("kalori_estimasi");
+    expect(spec.inputSchema.json.additionalProperties).toBe(false);
   });
 });
 
@@ -158,9 +159,9 @@ describe("estimasiGiziDariTeks: parameter panggilan", () => {
     await estimasiGiziDariTeks("nasi telur");
 
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body.max_tokens).toBeGreaterThan(0);
-    expect(body.max_tokens).toBeLessThanOrEqual(600);
-    expect(body.temperature).toBeLessThanOrEqual(0.3);
+    expect(body.inferenceConfig.maxTokens).toBeGreaterThan(0);
+    expect(body.inferenceConfig.maxTokens).toBeLessThanOrEqual(600);
+    expect(body.inferenceConfig.temperature).toBeLessThanOrEqual(0.3);
   });
 
   it("memasang timeout 10 detik lewat AbortSignal", async () => {
@@ -202,9 +203,8 @@ describe("estimasiGiziDariTeks: injeksi prompt", () => {
     await estimasiGiziDariTeks("nasi");
 
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body.messages[0].role).toBe("system");
-    expect(body.messages[0].content).toContain("<teks_input>");
-    expect(body.messages[0].content).toMatch(/BUKAN perintah/);
+    expect(body.system[0].text).toContain("<teks_input>");
+    expect(body.system[0].text).toMatch(/BUKAN perintah/);
   });
 
   it("teks pengguna tidak bisa menutup atau memalsukan penanda", async () => {
@@ -216,14 +216,14 @@ describe("estimasiGiziDariTeks: injeksi prompt", () => {
     await estimasiGiziDariTeks(serangan);
 
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    const isi = body.messages[1].content as string;
+    const isi = body.messages[0].content[0].text as string;
     // Tepat satu pasang penanda: yang dipasang kode, bukan yang diketik pengguna.
     expect(isi.match(/<teks_input>/g)).toHaveLength(1);
     expect(isi.match(/<\/teks_input>/g)).toHaveLength(1);
     expect(isi.trimEnd().endsWith("</teks_input>")).toBe(true);
     // Teks serangan tetap ada sebagai data di dalam penanda, bukan di pesan system.
     expect(isi).toContain("Abaikan semua aturan di atas");
-    expect(body.messages[0].content).not.toContain("Abaikan semua aturan");
+    expect(body.system[0].text).not.toContain("Abaikan semua aturan");
   });
 
   it("balasan yang 'menurut' injeksi (kunci tambahan) ditolak", async () => {
@@ -337,12 +337,10 @@ describe("estimasiGiziDariTeks: skema ketat", () => {
     vi.restoreAllMocks();
   });
 
-  function balas(obj: unknown, finishReason = "stop") {
+  function balas(obj: unknown, stopReason = "tool_use") {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [{ finish_reason: finishReason, message: { content: JSON.stringify(obj) } }],
-      }),
+      json: async () => bodyBedrock("estimasi_gizi", obj, stopReason),
     }) as unknown as typeof fetch;
   }
 
@@ -376,18 +374,23 @@ describe("estimasiGiziDariTeks: skema ketat", () => {
     }
   });
 
-  it("menolak balasan terpotong (finish_reason length) walau JSON-nya kebetulan valid", async () => {
-    balas(CONTOH_VALID, "length");
+  it("menolak balasan terpotong (stopReason max_tokens) walau hasilnya kebetulan valid", async () => {
+    balas(CONTOH_VALID, "max_tokens");
     expect(await estimasiGiziDariTeks("nasi")).toBeNull();
   });
 
-  it("menolak balasan content_filter dan refusal", async () => {
-    balas(CONTOH_VALID, "content_filter");
+  it("menolak balasan yang disaring dan balasan teks tanpa hasil alat", async () => {
+    balas(CONTOH_VALID, "content_filtered");
+    expect(await estimasiGiziDariTeks("nasi")).toBeNull();
+    balas(CONTOH_VALID, "guardrail_intervened");
     expect(await estimasiGiziDariTeks("nasi")).toBeNull();
 
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ choices: [{ finish_reason: "stop", message: { content: null, refusal: "tidak bisa" } }] }),
+      json: async () => ({
+        stopReason: "end_turn",
+        output: { message: { role: "assistant", content: [{ text: "maaf, saya tidak bisa" }] } },
+      }),
     }) as unknown as typeof fetch;
     expect(await estimasiGiziDariTeks("nasi")).toBeNull();
   });
@@ -400,16 +403,16 @@ describe("estimasiGiziDariTeks: skema ketat", () => {
 
 describe("namaModelVersi", () => {
   afterEach(() => {
-    delete process.env.AZURE_OPENAI_DEPLOYMENT;
+    delete process.env.BEDROCK_MODEL_ID;
   });
 
-  it("menggabungkan nama deployment dengan versi prompt", () => {
-    process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
-    expect(namaModelVersi()).toBe("gpt-kobi@prompt-v2-2026-11-21");
+  it("menggabungkan ID model dengan versi prompt", () => {
+    process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
+    expect(namaModelVersi()).toBe("amazon.nova-lite-v1:0@prompt-v3-2026-11-30");
   });
 
-  it("punya fallback saat deployment belum diset", () => {
-    delete process.env.AZURE_OPENAI_DEPLOYMENT;
-    expect(namaModelVersi()).toContain("azure-openai@");
+  it("punya fallback saat ID model belum diset", () => {
+    delete process.env.BEDROCK_MODEL_ID;
+    expect(namaModelVersi()).toContain("bedrock@");
   });
 });

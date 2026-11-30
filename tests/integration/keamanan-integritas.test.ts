@@ -16,7 +16,7 @@ import {
   masukSebagai,
   pakaiDbBersih,
   paramsId,
-  pasangAzureOpenAI,
+  pasangBedrock,
   patch,
   post,
   prisma,
@@ -48,7 +48,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
   it("B tidak melihat catatan A di GET /api/meals maupun ringkasan GET /api/nutrition/daily", async () => {
     const a = await buatUser("A");
     const b = await buatUser("B");
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     masukSebagai(a.id);
     await catat({ teks_input: "makanan pribadi A", waktu_makan: "2026-11-21T12:00:00+07:00" });
@@ -62,11 +62,11 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
     expect(gizi.asupan.protein_g).toBe(0);
   });
 
-  it("B tidak bisa mengestimasi ulang catatan A: 404 (sama dengan tidak ada), tanpa panggilan Azure dan tanpa estimasi", async () => {
+  it("B tidak bisa mengestimasi ulang catatan A: 404 (sama dengan tidak ada), tanpa panggilan Bedrock dan tanpa estimasi", async () => {
     const a = await buatUser("A");
     const b = await buatUser("B");
     const meal = await mealTertundaMilik(a.id);
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
 
     masukSebagai(b.id);
     const orangLain = await estimasiUlang(meal.id);
@@ -77,7 +77,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
       expect(res.status).toBe(404);
       expect((await res.json()).error.code).toBe("NOT_FOUND");
     }
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
     expect(await prisma.nutritionEstimate.count()).toBe(0);
 
     // Pemilik yang sah tetap bisa.
@@ -102,7 +102,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
   it("user_id/id di body tidak bisa menimpa sesi: catatan, rekomendasi, dan profil tetap milik sesi", async () => {
     const a = await buatUser("A");
     const b = await buatUser("B");
-    pasangAzureOpenAI();
+    pasangBedrock();
     masukSebagai(b.id);
 
     // meals: kunci tak dikenal dibuang oleh skema, user_id tetap dari sesi.
@@ -138,7 +138,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
   });
 
   it("endpoint yang dilindungi menjawab 401 tanpa sesi dan tidak menulis apa pun", async () => {
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
     masukSebagai(null);
 
     const hasil = [
@@ -154,7 +154,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
     ];
 
     for (const res of hasil) expect(res.status).toBe(401);
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
     expect(await prisma.mealLog.count()).toBe(0);
     expect(await prisma.classSchedule.count()).toBe(0);
   });
@@ -162,7 +162,7 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
   it("teks mengandung SQL tersimpan sebagai data biasa (query berparameter)", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const teks = "nasi'); DROP TABLE users; --";
     const res = await catat({ teks_input: teks, waktu_makan: "2026-11-21T12:00:00+07:00" });
@@ -178,17 +178,17 @@ describe("otorisasi: pengguna B terhadap data pengguna A", () => {
 // ---------------------------------------------------------------------------
 
 describe("integritas: vendor_id", () => {
-  it("vendor_id yang tidak ada: 400 VENDOR_NOT_FOUND, tidak ada catatan, Azure tidak dipanggil", async () => {
+  it("vendor_id yang tidak ada: 400 VENDOR_NOT_FOUND, tidak ada catatan, Bedrock tidak dipanggil", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    const azure = pasangAzureOpenAI();
+    const model = pasangBedrock();
 
     const res = await catat({ teks_input: "nasi", vendor_id: UUID_TIDAK_ADA });
 
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("VENDOR_NOT_FOUND");
     expect(await prisma.mealLog.count()).toBe(0);
-    expect(azure.panggilan).toBe(0);
+    expect(model.panggilan).toBe(0);
   });
 
   it("asumsi tiruan terbukti: FK ke vendor yang tidak ada di Postgres sungguhan memberi galat berkode P2003", async () => {
@@ -205,7 +205,7 @@ describe("integritas: vendor_id", () => {
   it("vendor_id valid tersimpan; vendor dihapus: meal_logs.vendor_id jadi null, catatan tetap ada", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     const vendor = await prisma.vendor.create({ data: { nama_warung: "Warung Fana" } });
 
     const { meal } = await (await catat({ teks_input: "nasi", vendor_id: vendor.id })).json();
@@ -224,7 +224,7 @@ describe("integritas: batas hari WIB", () => {
   it("waktu_makan 00:30 WIB masuk hari WIB yang benar di GET /api/meals dan GET /api/nutrition/daily", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     await prisma.nutritionTarget.create({
       data: {
         user_id: user.id,
@@ -261,7 +261,7 @@ describe("integritas: batas hari WIB", () => {
   it("tepat tengah malam WIB: 00:00:00 masuk hari baru, 23:59:59.999 hari sebelumnya", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     await catat({ teks_input: "awal hari", waktu_makan: "2026-11-21T00:00:00.000+07:00" });
     await catat({ teks_input: "akhir hari", waktu_makan: "2026-11-20T23:59:59.999+07:00" });
@@ -275,7 +275,7 @@ describe("integritas: batas hari WIB", () => {
   it("waktu_makan dengan offset lain (UTC) dipetakan ke hari WIB, bukan hari UTC", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     // 20:00 UTC tanggal 20 = 03:00 WIB tanggal 21.
     await catat({ teks_input: "sahur", waktu_makan: "2026-11-20T20:00:00Z" });
@@ -399,7 +399,7 @@ describe("integritas: penulisan bersarang dan cascade", () => {
   it("regresi: reprosesEstimasi yang kalah balapan (galat P2014) seharusnya sudah_ada, bukan melempar", async () => {
     const user = await buatUser();
     const meal = await mealTertundaMilik(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     // Cuplikan basi: dibaca sebelum "instance lain" menyimpan estimasi.
     const basi = await prisma.mealLog.findFirstOrThrow({
@@ -592,7 +592,7 @@ describe("ketahanan input: galat DB tidak boleh bocor sebagai 500/lemparan", () 
   it("regresi: POST /api/meals dengan teks_input berisi NUL seharusnya 400, bukan 500", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const res = await catat({ teks_input: "nasi\u0000goreng", waktu_makan: "2026-11-21T12:00:00+07:00" });
