@@ -35,6 +35,8 @@ const POTONGAN_KUNCI_SENSITIF = [
   "idtoken",
   "csrftoken",
   "apikey",
+  // AWS_BEARER_TOKEN_BEDROCK (kunci API Bedrock).
+  "bearertoken",
   "connectionstring",
   "databaseurl",
   "sessionid",
@@ -64,8 +66,12 @@ const KREDENSIAL_KUNCI_NILAI = /(password|pwd|accountkey|sharedaccesssignature)=
 // (lib/azure/maps.ts). Berhenti di `&`, spasi, atau `;`.
 const KREDENSIAL_QUERY = /((?:subscription-key|api-key|apikey|sig)=)[^&\s;]*/gi;
 
+// Header gaya `Authorization: Bearer <token>` yang terselip di teks galat.
+const KREDENSIAL_BEARER = /(bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
+
 function redaksiString(nilai: string): string {
   return nilai
+    .replace(KREDENSIAL_BEARER, `$1${NILAI_REDAKSI}`)
     .replace(KREDENSIAL_URL, `$1${NILAI_REDAKSI}@`)
     .replace(KREDENSIAL_QUERY, `$1${NILAI_REDAKSI}`)
     .replace(KREDENSIAL_KUNCI_NILAI, `$1=${NILAI_REDAKSI}`);
