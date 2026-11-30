@@ -33,12 +33,12 @@ export type KonfigBatas = {
 export type HasilBatas = { diizinkan: true } | { diizinkan: false; ulangiDalamDetik: number };
 
 // Batas per bucket. Angka sengaja longgar untuk pemakaian wajar dan hanya
-// memotong pemakaian otomatis atau berulang yang menguras kuota Azure.
+// memotong pemakaian otomatis atau berulang yang menguras kuota model.
 export const BATAS = {
   // Mencatat makan: mahasiswa mencatat 3-6 kali sehari; 30 per jam mencakup
   // mencatat beberapa makanan sekaligus dan salah ketik yang diulang.
   catatMakan: { maks: 30, jendelaMs: 60 * 60 * 1000 },
-  // Estimasi ulang hanya perlu setelah Azure gagal. Lebih ketat dari
+  // Estimasi ulang hanya perlu setelah model gagal. Lebih ketat dari
   // mencatat: 10 per 10 menit cukup untuk mencoba beberapa catatan tertunda
   // tanpa membuka jalan memanggil AI berulang untuk catatan yang sama.
   estimasiUlang: { maks: 10, jendelaMs: 10 * 60 * 1000 },
@@ -169,7 +169,7 @@ export function batasiLaju(bucket: NamaBucket, userId: string): NextResponse | n
 
 // ---------------------------------------------------------------------------
 // Kunci in-flight untuk estimasi ulang: dua permintaan bersamaan untuk catatan
-// yang sama tidak boleh sama-sama memanggil Azure.
+// yang sama tidak boleh sama-sama memanggil model.
 // ---------------------------------------------------------------------------
 
 const sedangDiproses = new Set<string>();

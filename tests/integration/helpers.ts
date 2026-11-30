@@ -1,6 +1,6 @@
 /**
  * Helper tes integrasi: klien DB, pembersihan tabel, pengguna uji, pembuat
- * Request, dan tiruan Azure OpenAI lewat `globalThis.fetch`.
+ * Request, dan tiruan Bedrock lewat `globalThis.fetch`.
  */
 
 import { randomUUID } from "node:crypto";
@@ -89,7 +89,7 @@ export const patch = (url: string, body: unknown) => buatRequest("PATCH", url, b
 export const paramsId = (id: string) => ({ params: Promise.resolve({ id }) });
 
 // ---------------------------------------------------------------------------
-// Tiruan Azure OpenAI
+// Tiruan Bedrock
 // ---------------------------------------------------------------------------
 
 export const ESTIMASI_CONTOH = {
@@ -106,25 +106,25 @@ export const ESTIMASI_CONTOH = {
   tingkat_keyakinan: 0.8,
 };
 
-export type PerilakuAzure = "berhasil" | "http500" | "timeout";
+export type PerilakuModel = "berhasil" | "http500" | "timeout";
 
 /**
- * Mengganti `globalThis.fetch`. Hanya titik akhir Azure OpenAI tiruan yang
- * dilayani; panggilan lain (mis. Azure Maps, jaringan sungguhan) membuat tes
+ * Mengganti `globalThis.fetch`. Hanya titik akhir Bedrock tiruan yang
+ * dilayani; panggilan lain (mis. jaringan sungguhan) membuat tes
  * gagal supaya tidak ada yang lolos diam-diam.
  */
-export function pasangAzureOpenAI(awal: PerilakuAzure = "berhasil") {
+export function pasangBedrock(awal: PerilakuModel = "berhasil") {
   const keadaan = {
     perilaku: awal,
     estimasi: { ...ESTIMASI_CONTOH } as Record<string, unknown>,
-    /** Jumlah panggilan fetch ke Azure OpenAI (termasuk retry otomatis). */
+    /** Jumlah panggilan fetch ke Bedrock (termasuk retry otomatis). */
     panggilan: 0,
   };
 
   const fetchTiruan = vi.fn(async (masukan: unknown) => {
     const url = typeof masukan === "string" ? masukan : String((masukan as { url?: string }).url ?? masukan);
-    const endpoint = process.env.AZURE_OPENAI_ENDPOINT as string;
-    if (!url.startsWith(endpoint)) {
+    const awalan = `https://bedrock-runtime.${process.env.AWS_REGION as string}.amazonaws.com/`;
+    if (!url.startsWith(awalan)) {
       throw new Error(`Tes integrasi tidak boleh memanggil jaringan: ${url}`);
     }
 
@@ -139,9 +139,13 @@ export function pasangAzureOpenAI(awal: PerilakuAzure = "berhasil") {
 
     return new Response(
       JSON.stringify({
-        choices: [
-          { finish_reason: "stop", message: { content: JSON.stringify(keadaan.estimasi) } },
-        ],
+        stopReason: "tool_use",
+        output: {
+          message: {
+            role: "assistant",
+            content: [{ toolUse: { toolUseId: "t1", name: "estimasi_gizi", input: keadaan.estimasi } }],
+          },
+        },
       }),
       { status: 200, headers: { "content-type": "application/json" } },
     );
@@ -151,7 +155,7 @@ export function pasangAzureOpenAI(awal: PerilakuAzure = "berhasil") {
 
   return {
     fetchTiruan,
-    atur(perilaku: PerilakuAzure) {
+    atur(perilaku: PerilakuModel) {
       keadaan.perilaku = perilaku;
     },
     aturEstimasi(ubahan: Record<string, unknown>) {

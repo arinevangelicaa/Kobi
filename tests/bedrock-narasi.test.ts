@@ -1,3 +1,4 @@
+import { balasanBedrock } from "./bedrock-balasan";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -5,12 +6,12 @@ import {
   narasiPolaDariAgregat,
   periksaNarasi,
   type AgregatPola,
-} from "@/lib/azure/openai";
+} from "@/lib/ai/bedrock";
 
 function setEnvLengkap() {
-  process.env.AZURE_OPENAI_ENDPOINT = "https://contoh.openai.azure.com";
-  process.env.AZURE_OPENAI_API_KEY = "kunci-uji";
-  process.env.AZURE_OPENAI_DEPLOYMENT = "gpt-kobi";
+  process.env.AWS_REGION = "ap-southeast-1";
+  process.env.AWS_BEARER_TOKEN_BEDROCK = "kunci-uji";
+  process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
 }
 
 const AGREGAT: AgregatPola = {
@@ -60,12 +61,7 @@ const KALIMAT_BAIK = [
 ];
 
 function balasModel(kalimat: unknown) {
-  return {
-    ok: true,
-    json: async () => ({
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ kalimat }) } }],
-    }),
-  };
+  return balasanBedrock("narasi_pola", { kalimat });
 }
 
 describe("periksaNarasi", () => {
@@ -194,11 +190,12 @@ describe("narasiPolaDariAgregat", () => {
     await narasiPolaDariAgregat(AGREGAT);
 
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body.messages[1].content).toContain("<agregat>");
-    expect(body.messages[1].content).toContain('"rata_energi":3.4');
-    expect(body.response_format.json_schema.strict).toBe(true);
-    expect(body.max_tokens).toBeLessThanOrEqual(400);
-    expect(body.temperature).toBeLessThanOrEqual(0.3);
+    expect(body.messages[0].content[0].text).toContain("<agregat>");
+    expect(body.messages[0].content[0].text).toContain('"rata_energi":3.4');
+    expect(body.toolConfig.toolChoice).toEqual({ any: {} });
+    expect(body.toolConfig.tools[0].toolSpec.inputSchema.json.required).toEqual(["kalimat"]);
+    expect(body.inferenceConfig.maxTokens).toBeLessThanOrEqual(400);
+    expect(body.inferenceConfig.temperature).toBeLessThanOrEqual(0.3);
   });
 
   it("jatuh ke template bila model melanggar batasan (sebab-akibat)", async () => {
@@ -221,20 +218,12 @@ describe("narasiPolaDariAgregat", () => {
   });
 
   it("jatuh ke template bila JSON rusak, kunci tambahan, atau status galat", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ choices: [{ finish_reason: "stop", message: { content: "bukan json" } }] }),
-    }) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue(balasanBedrock("narasi_pola", "bukan objek")) as unknown as typeof fetch;
     expect((await narasiPolaDariAgregat(AGREGAT)).sumber).toBe("template");
 
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        choices: [
-          { finish_reason: "stop", message: { content: JSON.stringify({ kalimat: KALIMAT_BAIK, ekstra: 1 }) } },
-        ],
-      }),
-    }) as unknown as typeof fetch;
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(balasanBedrock("narasi_pola", { kalimat: KALIMAT_BAIK, ekstra: 1 })) as unknown as typeof fetch;
     expect((await narasiPolaDariAgregat(AGREGAT)).sumber).toBe("template");
 
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 403 }) as unknown as typeof fetch;
@@ -249,8 +238,8 @@ describe("narasiPolaDariAgregat", () => {
     expect(hasil.sumber).toBe("template");
   });
 
-  it("jatuh ke template tanpa memanggil fetch bila env Azure belum diset", async () => {
-    delete process.env.AZURE_OPENAI_API_KEY;
+  it("jatuh ke template tanpa memanggil fetch bila env Bedrock belum diset", async () => {
+    delete process.env.AWS_BEARER_TOKEN_BEDROCK;
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 

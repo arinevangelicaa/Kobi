@@ -344,7 +344,7 @@ describe("rate limit dan kunci in-flight POST /api/meals/[id]/estimate", () => {
   });
 
   it("kunci dilepas walau service melempar galat", async () => {
-    reprosesMock.mockRejectedValueOnce(new Error("azure meledak"));
+    reprosesMock.mockRejectedValueOnce(new Error("model meledak"));
     expect((await estimatePost(req(), params(UUID))).status).toBe(500);
 
     reprosesMock.mockResolvedValue(hasilSudahAda);

@@ -31,7 +31,7 @@ export interface GiziHarian {
   /** Kosong bila `target` null. Diurutkan dari yang paling kurang. */
   kesenjangan: Kesenjangan[];
   jumlah_catatan: number;
-  /** Catatan yang belum punya estimasi (Azure OpenAI gagal), belum ikut dihitung. */
+  /** Catatan yang belum punya estimasi (model AI gagal), belum ikut dihitung. */
   jumlah_tanpa_estimasi: number;
   /** Catatan berestimasi dengan keyakinan rendah, tetap ikut dihitung. */
   jumlah_keyakinan_rendah: number;

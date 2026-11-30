@@ -49,7 +49,7 @@ jobs:
 
   # Tes integrasi Route Handler terhadap Postgres sungguhan (docs/architecture.md
   # bagian 16). Job terpisah supaya job `build` di atas tetap tidak butuh basis
-  # data. Tidak ada secret yang dibutuhkan, dan job ini TIDAK menyentuh Azure:
+  # data. Tidak ada secret yang dibutuhkan, dan job ini TIDAK menyentuh layanan cloud:
   # semua panggilan Azure OpenAI dimock lewat `fetch` tiruan, dan Azure Maps
   # sengaja tidak dikonfigurasi (rekomendasi memakai jarak garis lurus).
   integration:

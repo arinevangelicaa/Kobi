@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { denganPenangananGalat, errorResponse, requireUser } from "@/lib/api";
-import { narasiPolaDariAgregat } from "@/lib/azure/openai";
+import { narasiPolaDariAgregat } from "@/lib/ai/bedrock";
 import { prisma } from "@/lib/db";
 import { batasiLaju } from "@/lib/rate-limit";
 import {

@@ -1,4 +1,4 @@
-import type { ItemMakanan } from "@/lib/azure/openai";
+import type { ItemMakanan } from "@/lib/ai/bedrock";
 import type { CatatanMakanDto } from "@/lib/services/meal";
 
 type HasilAnalisis = { meal: CatatanMakanDto; items: ItemMakanan[] };

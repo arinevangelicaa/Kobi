@@ -137,7 +137,7 @@ describe("redaksi", () => {
     "Authorization",
     "teks_input",
     "AUTH_SECRET",
-    "AZURE_OPENAI_API_KEY",
+    "AWS_BEARER_TOKEN_BEDROCK",
     "AZURE_STORAGE_CONNECTION_STRING",
     "DATABASE_URL",
   ])("menandai %s sebagai sensitif", (kunci) => {
@@ -219,6 +219,13 @@ describe("redaksi", () => {
     expect(hasil).not.toContain("SANGAT-RAHASIA-123");
     expect(hasil).toContain("subscription-key=[REDAKSI]");
     expect(hasil).toContain("travelMode=motorcycle");
+  });
+
+  it("menyamarkan token Bearer yang terselip di pesan galat", () => {
+    const pesan = "permintaan ditolak, header Authorization: Bearer ABSK-rahasia_123+/= dikirim";
+    const hasil = JSON.stringify(redaksi({ galat: new Error(pesan) }));
+    expect(hasil).not.toContain("ABSK-rahasia_123");
+    expect(hasil).toContain("Bearer [REDAKSI]");
   });
 
   it("tidak melempar dan tetap menulis entri bila konteks punya getter yang melempar", () => {

@@ -2,7 +2,7 @@
  * F5 - agregasi tren energi dan fokus mingguan (issue #49).
  *
  * Lihat docs/architecture.md bagian 8.4. Semua angka dihitung di sini, di kode.
- * Model AI (lib/azure/openai.ts) hanya menyusun kalimat dari hasil agregasi ini
+ * Model AI (lib/ai/bedrock.ts) hanya menyusun kalimat dari hasil agregasi ini
  * dan tidak boleh menghitung sendiri.
  *
  * Modul ini tidak memakai Prisma saat runtime: `ambilCheckinMinggu` menerima
@@ -16,7 +16,7 @@
  */
 
 import type { PrismaClient } from "@/lib/generated/prisma/client";
-import type { AgregatPola, AgregatRentangProtein } from "@/lib/azure/openai";
+import type { AgregatPola, AgregatRentangProtein } from "@/lib/ai/bedrock";
 import { rentangHariWIB } from "@/lib/time-wib";
 
 /** Selalu disertakan di respons tren (docs bagian 8.4 langkah 6 dan bagian 12). */

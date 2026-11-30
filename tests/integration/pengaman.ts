@@ -2,7 +2,7 @@
  * Pengaman tes integrasi: menolak DATABASE_URL yang bukan basis data uji lokal.
  *
  * Tes membersihkan tabel (TRUNCATE) dan tidak boleh sampai menyentuh basis data
- * pengembang atau Azure. Dipisah dari setup.ts supaya bisa dites unit
+ * pengembang atau produksi. Dipisah dari setup.ts supaya bisa dites unit
  * (tests/pengaman-integrasi.test.ts) tanpa basis data.
  */
 

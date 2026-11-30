@@ -11,6 +11,7 @@
  * sungguhan lewat Route Handler yang asli.
  */
 
+import { bodyBedrock } from "../bedrock-balasan";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { POST as registerPost } from "@/app/api/auth/register/route";
@@ -35,7 +36,7 @@ import {
   masukSebagai,
   pakaiDbBersih,
   paramsId,
-  pasangAzureOpenAI,
+  pasangBedrock,
   patch,
   post,
   prisma,
@@ -121,7 +122,7 @@ describe("Functional Suitability", () => {
     const kalimatBuruk = ["Kekurangan protein menyebabkan Anda lelah.", "Ini gejala anemia dan penyakit serius."];
     const fetchModel = vi.fn(async () =>
       new Response(
-        JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ kalimat: kalimatBuruk }) } }] }),
+        JSON.stringify(bodyBedrock("narasi_pola", { kalimat: kalimatBuruk })),
         { status: 200, headers: { "content-type": "application/json" } },
       ),
     );
@@ -144,7 +145,7 @@ describe("Functional Suitability", () => {
 describe("Security", () => {
   it("SEC-01 authenticity: semua endpoint terlindungi menjawab 401 tanpa sesi", async () => {
     masukSebagai(null);
-    pasangAzureOpenAI();
+    pasangBedrock();
     const panggilan: [string, () => Promise<Response>][] = [
       ["GET /api/profile", () => profileGet()],
       ["PATCH /api/profile", () => profilePatch(patch("/api/profile", { nama: "X" }))],
@@ -167,7 +168,7 @@ describe("Security", () => {
   });
 
   it("SEC-02 authorization: pengguna B tidak dapat membaca atau mengubah data pengguna A", async () => {
-    pasangAzureOpenAI();
+    pasangBedrock();
     const a = await buatUser("A");
     const b = await buatUser("B");
     const mealA = await meal(a.id, "rahasia A");
@@ -220,7 +221,7 @@ describe("Security", () => {
     const korban = await buatUser("Korban");
     const penyerang = await buatUser("Penyerang");
     masukSebagai(penyerang.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     const payload = "'; DROP TABLE users; -- <script>alert(1)</script>";
 
     const res = await mealsPost(
@@ -240,7 +241,7 @@ describe("Security", () => {
   it("SEC-05 availability/abuse: permintaan melebihi batas catat makan dijawab 429 dengan Retry-After", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     let terakhir: Response | undefined;
     for (let i = 0; i < BATAS.catatMakan.maks + 1; i++) {
@@ -274,10 +275,10 @@ describe("Reliability", () => {
   it("REL-01 fault tolerance: layanan AI gagal (HTTP 500 dan timeout), catatan tetap tersimpan", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    const azure = pasangAzureOpenAI("http500");
+    const model = pasangBedrock("http500");
 
     const a = await mealsPost(post("/api/meals", { teks_input: "nasi satu", waktu_makan: SIANG_WIB }));
-    azure.atur("timeout");
+    model.atur("timeout");
     const b = await mealsPost(post("/api/meals", { teks_input: "nasi dua", waktu_makan: SIANG_WIB }));
 
     expect([a.status, b.status]).toEqual([201, 201]);
@@ -307,10 +308,10 @@ describe("Reliability", () => {
   it("REL-03 recoverability: reproses setelah AI pulih melengkapi estimasi; reproses ganda tidak membuat estimasi ganda", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    const azure = pasangAzureOpenAI("http500");
+    const model = pasangBedrock("http500");
     const dibuat = await (await mealsPost(post("/api/meals", { teks_input: "nasi goreng", waktu_makan: SIANG_WIB }))).json();
     const id = dibuat.meal.id as string;
-    azure.atur("berhasil");
+    model.atur("berhasil");
 
     const [x, y] = await Promise.all([
       estimatePost(buatRequest("POST", "/x"), paramsId(id)),
@@ -325,7 +326,7 @@ describe("Reliability", () => {
   it("REL-04 fault tolerance: body bukan JSON atau bertipe salah dijawab 400, tidak pernah 500", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
     const badanRusak: unknown[] = ["bukan json", "null", "[]", "123", '"teks"', "{"];
     const target: [string, (b: string) => Promise<Response>][] = [
       ["register", (b) => registerPost(buatRequest("POST", "/api/auth/register", b))],
@@ -347,7 +348,7 @@ describe("Reliability", () => {
   it("REL-05 maturity: lima catat makan bersamaan semuanya tersimpan, tidak ada yang hilang atau ganda", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
-    pasangAzureOpenAI();
+    pasangBedrock();
 
     const hasil = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>

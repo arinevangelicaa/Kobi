@@ -3,7 +3,7 @@
  * 8.2 dan 15).
  *
  * Aturan utamanya: `meal_logs` disimpan LEBIH DULU, baru estimasi dipanggil.
- * Kegagalan estimasi (Azure OpenAI mati, timeout, balasan rusak) tidak pernah
+ * Kegagalan estimasi (model AI mati, timeout, balasan rusak) tidak pernah
  * menghilangkan catatan pengguna; catatan tanpa baris `nutrition_estimates`
  * dianggap tertunda dan bisa diproses ulang (`reprosesEstimasi`).
  *
@@ -14,7 +14,7 @@
 
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import type { ItemMakanan } from "@/lib/azure/openai";
+import type { ItemMakanan } from "@/lib/ai/bedrock";
 import {
   dapatkanEstimasiGizi,
   type EstimasiGiziUntukDb,
@@ -353,7 +353,7 @@ export async function cariCatatanTanpaEstimasi(
 
 /**
  * Memproses ulang catatan tertunda milik pengguna satu per satu (berurutan
- * supaya tidak membanjiri Azure OpenAI), sebanyak-banyaknya `batas`.
+ * supaya tidak membanjiri model AI), sebanyak-banyaknya `batas`.
  */
 export async function reprosesSemuaTertunda(
   userId: string,
