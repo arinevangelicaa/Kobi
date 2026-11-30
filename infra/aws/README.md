@@ -72,11 +72,16 @@ apa pun. Mesin 2 GB RAM disarankan: build Next.js di 1 GB bisa kehabisan memori
 
 ```bash
 ssh ubuntu@<IP>
-curl -fsSL https://raw.githubusercontent.com/arinevangelicaa/Kobi/main/infra/aws/setup-server.sh | sudo bash
+curl -fsSLo setup-server.sh https://raw.githubusercontent.com/arinevangelicaa/Kobi/main/infra/aws/setup-server.sh
+less setup-server.sh        # baca dulu; skrip ini berjalan sebagai root
+sudo bash setup-server.sh
+exit                        # login ulang agar grup docker berlaku
 ```
 
-Skrip memasang Docker, Compose, git, ufw, dan swap. (Bacalah dulu isinya sebelum
-menjalankannya sebagai root.)
+Skrip memasang Docker, Compose, git, ufw, dan swap, menambah user ke grup
+`docker`, dan membuka hanya port SSH, 80, dan 443 di ufw. Catatan: port yang
+dipublish Docker menembus ufw, jadi pembatasan sebenarnya ada di firewall
+Lightsail/security group dan di `compose.yml` (hanya Caddy yang punya `ports:`).
 
 ### 4. Ambil kode dan isi env
 
@@ -85,7 +90,7 @@ sudo mkdir -p /opt/kobi && sudo chown "$USER" /opt/kobi
 git clone https://github.com/arinevangelicaa/Kobi.git /opt/kobi
 cd /opt/kobi
 cp infra/aws/env.example infra/aws/.env
-nano infra/aws/.env     # isi POSTGRES_PASSWORD, AUTH_SECRET, kunci Bedrock
+nano infra/aws/.env     # isi POSTGRES_PASSWORD (openssl rand -hex 24), AUTH_SECRET, kunci Bedrock
 ```
 
 `infra/aws/.env` tidak pernah di-commit (`.env*` di `.gitignore`).
@@ -117,7 +122,8 @@ di luar uji coba.
 Manual: `ssh` ke mesin lalu `cd /opt/kobi && ./infra/aws/deploy.sh`.
 
 Otomatis: `.github/workflows/deploy.yml` (hanya `workflow_dispatch`) menjalankan
-gerbang CI lalu memanggil `deploy.sh` lewat SSH. Siapkan di GitHub, environment
+gerbang CI lalu memanggil `deploy.sh <sha>` lewat SSH, sehingga yang naik persis
+commit yang lolos gerbang. Siapkan di GitHub, environment
 `production`:
 
 | Jenis | Nama | Isi |

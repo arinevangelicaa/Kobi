@@ -3,7 +3,8 @@
 # Jalankan dari akar repo:
 #   docker compose -f infra/aws/compose.yml --env-file infra/aws/.env up -d --build
 # Variabel ada di infra/aws/env.example. Postgres TIDAK dibuka ke luar mesin;
-# hanya Caddy (80/443) yang menerima lalu lintas.
+# hanya Caddy (80/443) yang menerima lalu lintas. Catatan: port yang dipublish
+# Docker menembus ufw, jadi jangan menambah `ports:` pada db/app.
 name: kobi
 
 services:
@@ -41,11 +42,15 @@ services:
       context: ../..
       target: runner
     restart: unless-stopped
-    env_file: .env
     environment:
-      # Menimpa DATABASE_URL apa pun di berkas env. Satu mesin lewat jaringan
-      # internal compose, jadi tanpa sslmode.
+      # Daftar eksplisit (bukan env_file) supaya app tidak menerima variabel
+      # yang tidak dibutuhkan. Satu mesin lewat jaringan internal compose,
+      # jadi DATABASE_URL tanpa sslmode.
       DATABASE_URL: postgresql://kobi:${POSTGRES_PASSWORD}@db:5432/kobi
+      AUTH_SECRET: ${AUTH_SECRET:?isi AUTH_SECRET}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-apac.amazon.nova-lite-v1:0}
     depends_on:
       migrate:
         condition: service_completed_successfully

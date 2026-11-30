@@ -18,20 +18,28 @@ apt-get update -y
 apt-get install -y docker.io docker-compose-v2 git ufw
 systemctl enable --now docker
 
-# Swap 2 GB bila belum ada.
+# User yang menjalankan sudo boleh memakai Docker tanpa sudo (perlu login ulang).
+PENGGUNA="${SUDO_USER:-ubuntu}"
+if id "$PENGGUNA" >/dev/null 2>&1; then
+  usermod -aG docker "$PENGGUNA"
+fi
+
+# Swap 2 GB bila belum ada (aman dijalankan ulang).
 if ! swapon --show | grep -q .; then
-  fallocate -l 2G /swapfile
+  [ -f /swapfile ] || fallocate -l 2G /swapfile
   chmod 600 /swapfile
-  mkswap /swapfile
+  mkswap /swapfile >/dev/null
   swapon /swapfile
-  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
 # Firewall mesin: hanya SSH, HTTP, HTTPS. (Firewall Lightsail/security group
 # tetap perlu dibatasi dengan cara yang sama di konsol AWS.)
-ufw allow OpenSSH
+# Port sshd sebenarnya (bukan asumsi 22) supaya `ufw enable` tidak mengunci SSH.
+PORT_SSH="$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')"
+ufw allow "${PORT_SSH:-22}/tcp"
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
 
-echo "Selesai. Lanjut ke langkah 4 di infra/aws/README.md (clone repo ke /opt/kobi)."
+echo "Selesai. Login ulang SSH agar grup docker berlaku, lalu lanjut ke langkah 4 di infra/aws/README.md."
