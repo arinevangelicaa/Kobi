@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { denganPenangananGalat, errorResponse, requireUser } from "@/lib/api";
-import { hitungJarakWaktuBanyakTujuan } from "@/lib/azure/maps";
 import { prisma } from "@/lib/db";
 import { dateKeJamStr } from "@/lib/db-time";
 import { logger } from "@/lib/logger";
 import { dapatkanGiziHarian } from "@/lib/services/daily-nutrition";
 import type { Kesenjangan } from "@/lib/services/nutrition-gap";
 import {
-  apakahWarungBuka,
   dapatkanRekomendasiMenu,
   type MenuItemInfo,
   type VendorInfo,
@@ -17,8 +15,8 @@ import { recommendationQuerySchema } from "@/lib/validation/recommendation";
 
 async function handlePost(request: Request) {
   // Spesifikasi (docs/architecture.md bagian 6) mewajibkan login. Diperiksa di
-  // handler, bukan hanya di proxy.ts, supaya endpoint yang memanggil Azure Maps
-  // tidak terbuka bila matcher middleware berubah.
+  // handler, bukan hanya di proxy.ts, supaya endpoint tidak terbuka bila matcher
+  // middleware berubah.
   const hasil = await requireUser("Anda harus login untuk meminta rekomendasi.");
   if (!hasil.ok) return hasil.response;
   const { userId } = hasil;
@@ -83,15 +81,6 @@ async function handlePost(request: Request) {
   const lokasiPengguna = { latitude: data.latitude, longitude: data.longitude };
   const waktuSekarang = data.waktu ? new Date(data.waktu) : new Date();
 
-  // Azure Maps (docs/architecture.md bagian 11 langkah 1-3): panggil hanya
-  // untuk vendor yang sedang buka, satu kali permintaan untuk semuanya
-  // sekaligus (bukan satu per vendor) supaya hemat kuota.
-  const vendorBuka = vendors.filter((v) => apakahWarungBuka(v.jam_buka, v.jam_tutup, waktuSekarang));
-  const jarakAktual = await hitungJarakWaktuBanyakTujuan(
-    lokasiPengguna,
-    vendorBuka.map((v) => ({ id: v.id, latitude: v.latitude, longitude: v.longitude })),
-  );
-
   const rekomendasi = dapatkanRekomendasiMenu(
     vendors,
     menuItems,
@@ -103,7 +92,6 @@ async function handlePost(request: Request) {
       kesenjanganGizi,
       kecepatanTempuhKmJam: data.kecepatan_km_jam ?? 15,
       durasiMakanMenit: data.durasi_makan_menit ?? 25,
-      jarakAktual,
     },
     data.jumlah,
   );

@@ -20,10 +20,6 @@ vi.mock("@/lib/auth", () => ({
 
 pastikanBasisDataUji(process.env.DATABASE_URL);
 
-// Tidak ada kunci Azure Maps: hitungJarakWaktuBanyakTujuan mengembalikan Map
-// kosong sehingga rekomendasi memakai Haversine (`sumber_jarak: "estimasi"`).
-delete process.env.AZURE_MAPS_KEY;
-
 // Kredensial palsu. `fetch` global selalu diganti tiruan di tes yang memanggil
 // estimasi; titik akhir `.invalid` tidak pernah bisa di-resolve sungguhan.
 process.env.AWS_REGION = "ap-southeast-1";

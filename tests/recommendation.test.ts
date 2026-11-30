@@ -226,7 +226,7 @@ describe("dapatkanRekomendasiMenu", () => {
     expect(idsMalam).toContain("m5"); // Milik v3
   });
 
-  it("menandai sumber_jarak 'estimasi' bila tidak ada data Azure Maps", () => {
+  it("menandai sumber_jarak 'estimasi' bila tidak ada data rute", () => {
     const hasil = dapatkanRekomendasiMenu(mockVendors, mockMenuItems, {
       lokasiPengguna: lokasiUGM,
       batas_anggaran: 30000,
@@ -240,8 +240,8 @@ describe("dapatkanRekomendasiMenu", () => {
     }
   });
 
-  it("memakai jarak dan waktu tempuh dari Azure Maps saat tersedia (jarakAktual), bukan Haversine", () => {
-    // v1 sungguhan cuma 5m dari pengguna menurut rute Azure Maps (jalan
+  it("memakai jarak dan waktu tempuh rute saat tersedia (jarakAktual), bukan Haversine", () => {
+    // v1 sungguhan cuma 5m dari pengguna menurut rute sungguhan (jalan
     // memutar, bukan garis lurus) -- jauh berbeda dari estimasi Haversine.
     const hasil = dapatkanRekomendasiMenu(mockVendors, mockMenuItems, {
       lokasiPengguna: lokasiUGM,
@@ -252,7 +252,7 @@ describe("dapatkanRekomendasiMenu", () => {
     });
 
     const m1 = hasil.find((h) => h.menu_item_id === "m1");
-    expect(m1?.sumber_jarak).toBe("azure_maps");
+    expect(m1?.sumber_jarak).toBe("rute");
     expect(m1?.jarak_meter).toBe(5);
     expect(m1?.waktu_tempuh_satu_arah_menit).toBe(1);
 

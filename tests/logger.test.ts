@@ -212,7 +212,7 @@ describe("redaksi", () => {
     expect(hasil).toContain("AccountName=kobi");
   });
 
-  it("menyamarkan kunci di query string (Azure Maps subscription-key) tanpa memotong parameter lain", () => {
+  it("menyamarkan kunci di query string (subscription-key) tanpa memotong parameter lain", () => {
     const url =
       "https://atlas.microsoft.com/route/matrix/sync/json?api-version=1.0&subscription-key=SANGAT-RAHASIA-123&travelMode=motorcycle";
     const hasil = JSON.stringify(redaksi({ galat: new Error(`fetch ${url} gagal`) }));

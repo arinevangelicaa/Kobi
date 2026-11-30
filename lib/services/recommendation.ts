@@ -43,11 +43,10 @@ export interface KriteriaRekomendasi {
   kecepatanTempuhKmJam?: number; // Rata-rata mobilitas (default 15 km/jam untuk area kampus)
   durasiMakanMenit?: number; // Estimasi waktu pesan + santap (default 25 menit)
   /**
-   * Jarak dan waktu tempuh sungguhan per vendor_id dari Azure Maps (lihat
-   * lib/azure/maps.ts dan docs/architecture.md bagian 11 langkah 3). Vendor
-   * yang tidak ada di sini (Azure Maps belum terprovisioning, API gagal,
-   * atau vendor tidak termasuk yang dihitung) jatuh kembali ke estimasi
-   * jarak garis lurus (Haversine) -- ditandai lewat `sumber_jarak` di hasil.
+   * Jarak dan waktu tempuh rute sungguhan per vendor_id dari penyedia rute.
+   * Saat ini belum ada penyedia yang dipasang, jadi semua vendor memakai
+   * estimasi jarak garis lurus (Haversine) -- ditandai lewat `sumber_jarak`
+   * di hasil. Vendor yang tidak ada di sini juga jatuh ke Haversine.
    */
   jarakAktual?: ReadonlyMap<string, { jarakMeter: number; waktuTempuhMenit: number }>;
 }
@@ -65,8 +64,8 @@ export interface RekomendasiMenu {
   skor: number;
   gizi_disasar: string;
   alasan: string;
-  /** "azure_maps" = jarak/waktu nyata; "estimasi" = garis lurus (Haversine). */
-  sumber_jarak: "azure_maps" | "estimasi";
+  /** "rute" = jarak/waktu rute nyata; "estimasi" = garis lurus (Haversine). */
+  sumber_jarak: "rute" | "estimasi";
 }
 
 /**
@@ -229,7 +228,7 @@ export function dapatkanRekomendasiMenu(
     jarakMeter: number;
     waktuTempuhSatuArah: number;
     totalWaktu: number;
-    sumberJarak: "azure_maps" | "estimasi";
+    sumberJarak: "rute" | "estimasi";
   }> = [];
 
   for (const menu of menuItems) {
@@ -247,11 +246,11 @@ export function dapatkanRekomendasiMenu(
       continue;
     }
 
-    // Saring jarak dan waktu tempuh. Pakai hasil Azure Maps sungguhan jika
-    // ada (lib/azure/maps.ts), jatuh ke estimasi garis lurus jika tidak --
-    // lihat docs/architecture.md bagian 11 langkah 3 dan bagian 15.
+    // Saring jarak dan waktu tempuh. Pakai hasil rute sungguhan jika ada,
+    // jatuh ke estimasi garis lurus jika tidak (docs/architecture.md bagian
+    // 11 langkah 3 dan bagian 15).
     const nyata = kriteria.jarakAktual?.get(vendor.id);
-    const sumberJarak: "azure_maps" | "estimasi" = nyata ? "azure_maps" : "estimasi";
+    const sumberJarak: "rute" | "estimasi" = nyata ? "rute" : "estimasi";
 
     const jarakMeter =
       nyata?.jarakMeter ??
