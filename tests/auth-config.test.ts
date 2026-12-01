@@ -62,8 +62,12 @@ describe("callback authorized", () => {
     });
   });
 
-  it("halaman tanpa sesi: false (Auth.js mengalihkan ke /login?callbackUrl=)", () => {
-    expect(panggil("/beranda", false)).toBe(false);
+  it("halaman tanpa sesi: 307 ke /login dengan callbackUrl relatif", () => {
+    const res = panggil("/riwayat?tanggal=2026-01-01", false) as Response;
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      `http://localhost:3000/login?callbackUrl=${encodeURIComponent("/riwayat?tanggal=2026-01-01")}`,
+    );
   });
 
   it("rute publik dan sesi valid: true", () => {

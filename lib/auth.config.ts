@@ -53,8 +53,14 @@ export const authConfig = {
           { status: 401 },
         );
       }
-      // Halaman: false membuat Auth.js mengalihkan ke /login?callbackUrl=...
-      return false;
+      // Halaman: alihkan ke login dengan callbackUrl berupa path relatif.
+      // (Bawaan Auth.js memakai URL absolut, yang ditolak penyaring
+      // lib/safe-redirect.ts dan membuat tujuan semula hilang.)
+      const tujuan = `${nextUrl.pathname}${nextUrl.search}`;
+      return Response.redirect(
+        new URL(`/login?callbackUrl=${encodeURIComponent(tujuan)}`, nextUrl),
+        307,
+      );
     },
   },
   providers: [], // diisi di lib/auth.ts
