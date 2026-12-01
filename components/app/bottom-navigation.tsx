@@ -60,7 +60,7 @@ export default function BottomNavigation() {
                       splitBill && href === "/catat"
                         ? { width: 27.6213, height: 27.6213 }
                         : icon === "ea0b1"
-                          ? { width: 31.5003 }
+                          ? { width: 31.5003, height: "auto" }
                           : undefined
                     }
                   />
