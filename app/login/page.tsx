@@ -14,9 +14,9 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ callbackUrl?: string | string[]; daftar?: string | string[] }>;
 }) {
-  if ((await auth())?.user) redirect("/beranda");
-
   const { callbackUrl, daftar } = await searchParams;
+
+  if ((await auth())?.user) redirect(pathRedirectAman(callbackUrl));
 
   return (
     <main className="flex-1 bg-yellow">
