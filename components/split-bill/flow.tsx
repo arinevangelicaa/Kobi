@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { splitBill } from "@/lib/services/bill-split";
 import { historyKey, rupiah, type HistoryEntry } from "./history-data";
-import { card, field, Note, SplitScreen } from "./screen";
+import { card, field, linkAction, Note, SplitScreen } from "./screen";
 import SourcePicker from "./source-picker";
 
 type Step = "source" | "upload" | "review" | "manual" | "people" | "result";
@@ -197,10 +197,11 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
                   editItem(item.id, { price: value === "" ? "" : Number(value) });
                 }} />
             </label>
-            <button type="button" className="text-xs underline" onClick={() => updateDraft({ items: items.filter((entry) => entry.id !== item.id) })}>Hapus item</button>
+            <button type="button" className={`${linkAction} font-normal!`} aria-label={`Hapus item ${index + 1}`}
+              onClick={() => updateDraft({ items: items.filter((entry) => entry.id !== item.id) })}>Hapus item</button>
           </fieldset>)}
         </div>
-        <button type="button" className="text-xs font-semibold underline" onClick={() => updateDraft({ items: [...items, { ...blankItem, id: crypto.randomUUID() }] })}>Tambah item</button>
+        <button type="button" className={linkAction} onClick={() => updateDraft({ items: [...items, { ...blankItem, id: crypto.randomUUID() }] })}>Tambah item</button>
         <label className="block text-xs">Pajak (%)
           <input type="number" min="0" max="100" className={field} value={rate} onChange={(event) => updateDraft({ rate: Number(event.target.value) })} />
         </label>
@@ -223,7 +224,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
             updateDraft({ people: people.map((entry) => entry.id === person.id ? { ...entry, name } : entry) });
           }} />
         </label>)}
-        <button type="button" className="text-xs font-semibold underline" onClick={() => updateDraft({ people: [...people, { id: crypto.randomUUID(), name: "" }] })}>Tambah peserta</button>
+        <button type="button" className={linkAction} onClick={() => updateDraft({ people: [...people, { id: crypto.randomUUID(), name: "" }] })}>Tambah peserta</button>
       </section>
       <section className={card}>
         <h2 className="text-sm font-bold">Pembagian pesanan</h2>
@@ -261,16 +262,16 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       </ul>
     </section>
     <Note>Total tagihan tiap peserta mencakup pesanan dan pembagian pajak proporsional.</Note>
-    <Link href="/riwayat?tab=split-bill" className="self-start text-xs font-semibold underline">Lihat riwayat Split Bill</Link>
+    <Link href="/riwayat?tab=split-bill" className={`self-start ${linkAction}`}>Lihat riwayat Split Bill</Link>
     {feedback && <p role="status" className="text-xs">{feedback}</p>}
     {confirmSent && <section className={card} aria-label="Konfirmasi pengiriman">
       <p className="text-xs">Sudah mengirim ringkasan ke kontak tujuan?</p>
       <p className="text-xxs">Setelah menjawab, kamu akan kembali ke awal Split Bill.</p>
-      <div className="flex flex-wrap gap-3 text-xs font-semibold">
-        <button type="button" className="underline" onClick={() => {
+      <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+        <button type="button" className={linkAction} onClick={() => {
           updateDraft({ ...emptyDraft, feedback: "Tagihan belum dicatat ke riwayat." });
         }}>Belum dikirim</button>
-        <button type="button" className="rounded-lg bg-green px-3 py-2 text-bone" onClick={() => {
+        <button type="button" className="inline-flex min-h-11 items-center rounded-lg bg-green px-3 text-bone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green focus-visible:ring-offset-2 focus-visible:ring-offset-bone" onClick={() => {
           if (!readDraft().confirmSent) return;
           if (saveSharedBill()) {
             updateDraft({ ...emptyDraft, feedback: "Tagihan dicatat ke riwayat." });
