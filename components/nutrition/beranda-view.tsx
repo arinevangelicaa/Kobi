@@ -2,6 +2,7 @@ import Image from "next/image";
 
 import BerandaCard from "@/components/nutrition/beranda-card";
 import BerandaCheckin from "@/components/nutrition/beranda-checkin";
+import IkonMakan from "@/components/nutrition/ikon-makan";
 import DailyNutritionCard from "@/components/nutrition/daily-nutrition-card";
 import Disclaimer from "@/components/ui/disclaimer";
 import type { DataBeranda } from "@/lib/services/beranda";
@@ -13,6 +14,10 @@ const formatTanggal = new Intl.DateTimeFormat("id-ID", {
 
 const angka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const zatUtama = [
+  { zat: "protein_g", label: "Protein", satuan: "g" },
+  { zat: "zat_besi_mg", label: "Zat besi", satuan: "mg" },
+] as const;
 const namaHari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
 export default function BerandaView({ data, nama }: {
@@ -20,7 +25,9 @@ export default function BerandaView({ data, nama }: {
   nama?: string;
 }) {
   const { gizi, progres, jadwal, checkin, rekomendasi } = data;
-  const kaloriMaks = Math.max(1, gizi.target?.kalori ?? 0, ...progres.map((hari) => hari.kalori ?? 0));
+  const { target } = gizi;
+  const adaEstimasi = gizi.jumlah_catatan > gizi.jumlah_tanpa_estimasi;
+  const kaloriMaks = Math.max(1, target?.kalori ?? 0, ...progres.map((hari) => hari.kalori ?? 0));
 
   return (
     <div className="space-y-3">
@@ -42,20 +49,47 @@ export default function BerandaView({ data, nama }: {
         </div>
       </header>
       <BerandaCard judul="Progres Nutrisi" hijau>
-        <ul aria-label="Asupan energi per hari dalam kkal" className="flex h-[97px] items-end gap-2">
-          {progres.map(({ tanggal, kalori }) => {
-            const [, bulan, hari] = tanggal.split("-");
-            const label = `${Number(hari)}/${Number(bulan)}`;
-            const nilai = kalori === null ? "belum ada estimasi" : `${angka.format(kalori)} kkal`;
-            return (
-              <li key={tanggal} title={`${label} · ${nilai}`} className="flex w-[26px] min-w-0 shrink flex-col items-center gap-1.5">
-                <span className="sr-only">{label}, {nilai}</span>
-                <span aria-hidden="true" className="w-full rounded-sm bg-orange" style={{ height: Math.max(1, (kalori ?? 0) / kaloriMaks * 76) }} />
-                {kalori !== null && <span aria-hidden="true" className="text-xxs text-green/70">{label}</span>}
-              </li>
-            );
-          })}
-        </ul>
+        {target && adaEstimasi ? (
+          <ul aria-label="Pemenuhan protein dan zat besi hari ini" className="space-y-2">
+            {zatUtama.map(({ zat, label, satuan }) => {
+              const persen = target[zat] > 0 ? Math.round(Math.min(1, gizi.asupan[zat] / target[zat]) * 100) : 100;
+              return (
+                <li key={zat} className="space-y-1">
+                  <div className="flex justify-between gap-2 text-xs font-semibold">
+                    <span>{label}</span>
+                    <span>{angka.format(gizi.asupan[zat])} / {angka.format(target[zat])} {satuan} ({persen}%)</span>
+                  </div>
+                  <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-bone">
+                    <div className="h-full rounded-full bg-orange" style={{ width: `${persen}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-xs">
+            {!target
+              ? "Lengkapi profil agar kebutuhan protein dan zat besimu bisa dihitung."
+              : "Catat makanan hari ini untuk melihat progres protein dan zat besimu."}
+          </p>
+        )}
+        <details>
+          <summary className="cursor-pointer text-xs font-semibold">Lihat asupan energi 7 hari</summary>
+          <ul aria-label="Asupan energi per hari dalam kkal" className="mt-2 flex h-[97px] items-end gap-2">
+            {progres.map(({ tanggal, kalori }) => {
+              const [, bulan, hari] = tanggal.split("-");
+              const label = `${Number(hari)}/${Number(bulan)}`;
+              const nilai = kalori === null ? "belum ada estimasi" : `${angka.format(kalori)} kkal`;
+              return (
+                <li key={tanggal} title={`${label} · ${nilai}`} className="flex w-[26px] min-w-0 shrink flex-col items-center gap-1.5">
+                  <span className="sr-only">{label}, {nilai}</span>
+                  <span aria-hidden="true" className="w-full rounded-sm bg-orange" style={{ height: Math.max(1, (kalori ?? 0) / kaloriMaks * 76) }} />
+                  {kalori !== null && <span aria-hidden="true" className="text-xxs text-green/70">{label}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       </BerandaCard>
 
       <BerandaCheckin key={checkin.id ?? "tanpa-catatan"} data={checkin} />
@@ -66,6 +100,7 @@ export default function BerandaView({ data, nama }: {
             <p className="wrap-break-word font-semibold">{jadwal.nama}</p>
             <p>{jadwal.mulai.replace(":", ".")}–{jadwal.selesai.replace(":", ".")}</p>
             {jadwal.ruang && <p className="wrap-break-word font-semibold">{jadwal.ruang}</p>}
+            {jadwal.berlangsung && <p className="col-span-full font-semibold">Sedang berlangsung</p>}
             {jadwal.selisih > 0 && <p className="col-span-full">{namaHari[jadwal.hari - 1]}{jadwal.selisih === 7 ? " depan" : ""}</p>}
           </div>
         ) : <p className="text-xs">Belum ada jadwal kuliah.</p>}
@@ -74,13 +109,12 @@ export default function BerandaView({ data, nama }: {
       <BerandaCard judul="Rekomendasi terakhir" hijau>
         {rekomendasi ? (
           <div className="flex items-start gap-2.5">
-            <div aria-hidden="true" className="size-[72px] shrink-0 rounded-xl bg-[#d9d9d9]" />
+            <IkonMakan />
             <div className="min-w-0 text-xs leading-[19px]">
               <h3 className="text-sm font-semibold">{rekomendasi.nama}</h3>
               <p>{rekomendasi.warung}{rekomendasi.jarak !== null && ` (${angka.format(rekomendasi.jarak)} m)`}</p>
               <p>{[
                 rupiah.format(rekomendasi.harga),
-                rekomendasi.kalori !== null && `${angka.format(rekomendasi.kalori)} kkal`,
                 rekomendasi.protein !== null && `${angka.format(rekomendasi.protein)} g protein`,
               ].filter(Boolean).join(" | ")}</p>
               <p>Cocok untuk sela {rekomendasi.sela} menit</p>

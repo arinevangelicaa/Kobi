@@ -17,6 +17,16 @@ export const POOL_MAX_DEFAULT = 5;
  */
 export const POOL_MAX_BATAS = 50;
 
+/**
+ * Zona waktu sesi untuk setiap koneksi. Adapter `@prisma/adapter-pg` menulis
+ * Date sebagai jam dinding UTC tanpa offset dan membaca `timestamptz` dengan
+ * membuang offsetnya, sehingga hanya benar bila zona sesi adalah UTC. Tanpa ini,
+ * basis data ber-timezone non-UTC menyimpan instan yang bergeser (SQL mentah
+ * seperti profile-stats salah mengelompokkan hari WIB) dan data dari sumber lain
+ * terbaca bergeser. Dibuktikan lewat PostgreSQL ber-timezone Asia/Jakarta.
+ */
+export const OPSI_SESI_DB = "-c timezone=UTC";
+
 export type KonfigurasiPool = {
   connectionString: string;
   /** Jumlah koneksi maksimum di pool pg untuk instance ini. */
@@ -93,7 +103,7 @@ function createPrismaClient(): PrismaClient {
     process.emitWarning(catatan, { code: "KOBI_DB_CONFIG" });
   }
 
-  const adapter = new PrismaPg({ connectionString, max });
+  const adapter = new PrismaPg({ connectionString, max, options: OPSI_SESI_DB });
   return new PrismaClient({ adapter });
 }
 

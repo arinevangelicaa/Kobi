@@ -19,7 +19,7 @@ export default async function HistoryPage({ searchParams }: {
   searchParams: Promise<{ tab?: string | string[]; halaman?: string | string[] }>;
 }) {
   const [{ tab, halaman }, session] = await Promise.all([searchParams, auth()]);
-  const current = tabs.find(({ id }) => id === tab) ?? tabs[2];
+  const current = tabs.find(({ id }) => id === tab) ?? tabs[0];
   const nomor = halamanRiwayat(halaman);
   const userId = session?.user?.id;
   if (!userId) {

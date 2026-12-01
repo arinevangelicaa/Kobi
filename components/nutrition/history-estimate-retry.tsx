@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ulangiEstimasiMakan } from "@/lib/meal-client";
+import { GalatMealClient, ulangiEstimasiMakan } from "@/lib/meal-client";
 
 export default function HistoryEstimateRetry({ id }: { id: string }) {
   const router = useRouter();
@@ -14,6 +14,7 @@ export default function HistoryEstimateRetry({ id }: { id: string }) {
       router.refresh();
       return "Estimasi berhasil diperbarui.";
     } catch (galat) {
+      if (galat instanceof GalatMealClient && galat.kode === "ESTIMATE_IN_PROGRESS") router.refresh();
       return galat instanceof Error ? galat.message : "Estimasi gagal diperbarui.";
     }
   }, "");

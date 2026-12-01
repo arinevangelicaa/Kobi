@@ -6,10 +6,10 @@ import { kalimatKesenjangan, kesenjanganTeratas } from "@/lib/services/nutrition
 
 const formatAngka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const nutrisi = [
-  { zat: "karbohidrat_g", label: "Karbo", satuan: "g" },
   { zat: "protein_g", label: "Protein", satuan: "g" },
-  { zat: "lemak_g", label: "Lemak", satuan: "g" },
   { zat: "zat_besi_mg", label: "Zat besi", satuan: "mg" },
+  { zat: "karbohidrat_g", label: "Karbo", satuan: "g" },
+  { zat: "lemak_g", label: "Lemak", satuan: "g" },
 ] as const;
 
 export default function DailyNutritionCard({ gizi }: { gizi: GiziHarian }) {
