@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { denganPenangananGalat, errorResponse, requireUser } from "@/lib/api";
@@ -96,11 +97,13 @@ async function handlePost(request: Request) {
     data.jumlah,
   );
 
-  // Simpan riwayat rekomendasi pengguna
+  const denganId = rekomendasi.map((item) => ({ ...item, rekomendasi_id: randomUUID() }));
+  let riwayatTersimpan = false;
   if (rekomendasi.length > 0) {
     try {
       await prisma.recommendation.createMany({
-        data: rekomendasi.map((r) => ({
+        data: denganId.map((r) => ({
+          id: r.rekomendasi_id,
           user_id: userId,
           menu_item_id: r.menu_item_id,
           vendor_id: r.vendor_id,
@@ -111,6 +114,7 @@ async function handlePost(request: Request) {
           status: "ditampilkan",
         })),
       });
+      riwayatTersimpan = true;
     } catch (e) {
       // Gagal simpan log rekomendasi tidak boleh membatalkan hasil respons ke pengguna
       logger.warn("Gagal menyimpan riwayat rekomendasi ke basis data", { galat: e });
@@ -120,7 +124,9 @@ async function handlePost(request: Request) {
   return NextResponse.json({
     success: true,
     count: rekomendasi.length,
-    recommendations: rekomendasi,
+    recommendations: riwayatTersimpan
+      ? denganId
+      : rekomendasi.map((item) => ({ ...item, rekomendasi_id: null })),
   });
 }
 

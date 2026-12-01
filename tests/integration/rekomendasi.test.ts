@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { POST as rekomendasiPost } from "@/app/api/recommendations/route";
+import { PATCH as rekomendasiPatch } from "@/app/api/recommendations/[id]/route";
 import { hitungJarakHaversine } from "@/lib/services/recommendation";
 
 import { buatUser, masukSebagai, pakaiDbBersih, post, prisma } from "./helpers";
@@ -133,6 +134,55 @@ describe("POST /api/recommendations (jarak Haversine)", () => {
     expect(badan.count).toBe(1);
     expect(badan.recommendations[0].menu_item_id).toBe(katalog.ayam.id);
     expect(await prisma.recommendation.count()).toBe(1);
+  });
+
+  it("memilih rekomendasi yang tepat ketika menu sama muncul di dua pencarian, hanya oleh pemilik", async () => {
+    const pemilik = await buatUser();
+    masukSebagai(pemilik.id);
+    await siapkanKatalog();
+    const pertama = (await (await minta({ jumlah: 1 })).json()).recommendations[0];
+    const kedua = (await (await minta({ jumlah: 1 })).json()).recommendations[0];
+
+    expect(pertama.menu_item_id).toBe(kedua.menu_item_id);
+    expect(pertama.rekomendasi_id).toEqual(expect.any(String));
+    expect(kedua.rekomendasi_id).toEqual(expect.any(String));
+    expect(pertama.rekomendasi_id).not.toBe(kedua.rekomendasi_id);
+
+    const pilih = () => rekomendasiPatch(
+      new Request(`http://localhost/api/recommendations/${kedua.rekomendasi_id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "diterima" }),
+      }),
+      { params: Promise.resolve({ id: kedua.rekomendasi_id }) },
+    );
+
+    masukSebagai((await buatUser()).id);
+    expect((await pilih()).status).toBe(404);
+    expect(await prisma.recommendation.findUnique({ where: { id: kedua.rekomendasi_id } }))
+      .toMatchObject({ status: "ditampilkan" });
+
+    masukSebagai(pemilik.id);
+    expect((await pilih()).status).toBe(204);
+    expect(await prisma.recommendation.findUnique({ where: { id: kedua.rekomendasi_id } }))
+      .toMatchObject({ menu_item_id: kedua.menu_item_id, status: "diterima" });
+    expect(await prisma.recommendation.findUnique({ where: { id: pertama.rekomendasi_id } }))
+      .toMatchObject({ status: "ditampilkan" });
+  });
+
+  it("tetap menampilkan menu tanpa ID pilihan jika riwayat gagal disimpan", async () => {
+    masukSebagai((await buatUser()).id);
+    await siapkanKatalog();
+    const simpan = vi.spyOn(prisma.recommendation, "createMany").mockRejectedValueOnce(new Error("Gagal simpan uji"));
+    try {
+      const respons = await minta({ jumlah: 1 });
+      expect(respons.status).toBe(200);
+      expect(await respons.json()).toMatchObject({
+        count: 1, recommendations: [{ nama_menu: "Nasi Ayam", rekomendasi_id: null }],
+      });
+      expect(await prisma.recommendation.count()).toBe(0);
+    } finally {
+      simpan.mockRestore();
+    }
   });
 
   it("anggaran dan sela waktu kecil menyaring semuanya: 200 dengan daftar kosong, tidak ada baris tersimpan", async () => {
