@@ -33,7 +33,8 @@ export function SplitScreen({ title, description, action, children, onSubmit, on
 }
 
 export const card = "space-y-2 rounded-3xl bg-white p-3 ring-1 ring-green/50 ring-inset";
-export const field = "w-full min-w-0 rounded-xl border border-green/40 bg-bone px-2 py-2 text-xs";
+// 16px di mobile supaya iOS Safari tidak memperbesar halaman saat kolom difokuskan.
+export const field = "min-h-11 w-full min-w-0 rounded-xl border border-green/40 bg-bone px-2 py-2 text-base text-green outline-none focus:border-green focus:ring-2 focus:ring-green/20 sm:text-sm";
 
 export function Note({ children }: { children: ReactNode }) {
   return <aside className={`${card} bg-cream!`}>
