@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import BerandaView from "@/components/nutrition/beranda-view";
+import TrendCard from "@/components/nutrition/trend-card";
 import { auth } from "@/lib/auth";
 import { dapatkanBeranda } from "@/lib/services/beranda";
 
@@ -30,5 +31,10 @@ export default async function BerandaPage() {
 
   const nama = sesi.user.name?.trim().split(/\s+/)[0];
 
-  return <BerandaView data={data} nama={nama} />;
+  return (
+    <div className="space-y-3">
+      <BerandaView data={data} nama={nama} />
+      <TrendCard />
+    </div>
+  );
 }
