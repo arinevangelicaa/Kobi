@@ -1,10 +1,15 @@
+import { redirect } from "next/navigation";
+
 import AuthHeader from "@/components/auth/authheader";
 import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
 
 import Input from "@/components/ui/input";
+import { auth } from "@/lib/auth";
 
-export default function SignupPage() {
+export default async function SignupPage() {
+  if ((await auth())?.user) redirect("/beranda");
+
   return (
     <main className="flex-1 bg-yellow">
       <AuthHeader />

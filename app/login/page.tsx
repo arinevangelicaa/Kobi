@@ -1,8 +1,11 @@
+import { redirect } from "next/navigation";
+
 import AuthHeader from "@/components/auth/authheader";
 import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
 
 import Input from "@/components/ui/input";
+import { auth } from "@/lib/auth";
 import { pathRedirectAman } from "@/lib/safe-redirect";
 
 export default async function LoginPage({
@@ -10,6 +13,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ callbackUrl?: string | string[]; daftar?: string | string[] }>;
 }) {
+  if ((await auth())?.user) redirect("/beranda");
+
   const { callbackUrl, daftar } = await searchParams;
 
   return (
