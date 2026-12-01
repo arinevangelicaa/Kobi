@@ -3,8 +3,15 @@ import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
 
 import Input from "@/components/ui/input";
+import { pathRedirectAman } from "@/lib/safe-redirect";
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}) {
+  const { callbackUrl } = await searchParams;
+
   return (
     <main className="flex-1 bg-yellow">
       <AuthHeader />
@@ -14,7 +21,7 @@ export default function LoginPage() {
           Login
         </h2>
 
-        <CredentialsForm mode="login">
+        <CredentialsForm mode="login" callbackUrl={pathRedirectAman(callbackUrl)}>
           <Input
             type="email"
             name="email"

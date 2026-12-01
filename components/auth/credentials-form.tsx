@@ -5,12 +5,16 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
 import Button from "@/components/ui/button";
+import { pathRedirectAman } from "@/lib/safe-redirect";
 
 export default function CredentialsForm({
   mode,
+  callbackUrl,
   children,
 }: {
   mode: "login" | "signup";
+  /** Tujuan setelah login; disaring ulang di sini sebelum dipakai. */
+  callbackUrl?: string;
   children: ReactNode;
 }) {
   const daftar = mode === "signup";
@@ -41,7 +45,7 @@ export default function CredentialsForm({
         if (hasil?.error === "CredentialsSignin") return "Email atau password salah.";
         if (!hasil?.ok || hasil.error) return "Login gagal. Coba lagi.";
 
-        router.replace("/beranda");
+        router.replace(pathRedirectAman(callbackUrl));
         return null;
       } catch {
         return "Layanan autentikasi tidak bisa dihubungi. Coba lagi.";
