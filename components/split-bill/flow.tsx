@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
-import { splitBill } from "@/lib/services/bill-split";
-import { historyKey, newId, parseHistory, rupiah, type HistoryEntry } from "./history-data";
+import { splitBill, type BillItem } from "@/lib/services/bill-split";
+import { GalatSplitBill, simpanTagihan, splitBillEndpointMissing } from "@/lib/split-bill-client";
+import { newId, rupiah, saveLocalHistory } from "./history-data";
 import { card, field, linkAction, Note, SplitScreen } from "./screen";
 import SourcePicker from "./source-picker";
+import Button from "@/components/ui/button";
 
 type Step = "source" | "upload" | "review" | "manual" | "people" | "result";
-type Item = { id: string; name: string; quantity: number | ""; price: number | ""; owner: string };
+type Item = BillItem & { id: string; name: string };
 /** Kolom angka boleh kosong saat diketik; kosong dihitung 0. */
 const numberFromField = (value: string) => value === "" ? "" : Number(value);
 const blankItem: Item = { id: "initial", name: "", quantity: 1, price: "", owner: "all" };
@@ -29,13 +31,19 @@ type Draft = {
   title: string;
   rate: number | "";
   feedback: string;
-  confirmSent: boolean;
+  ringkasanDibagikan: boolean;
+  saveKey: string;
+  savedBillId: string;
+  savedLocally: boolean;
+  saving: boolean;
+  saveError: string;
 };
 
 const emptyDraft: Draft = {
   step: "source", source: "manual", selectedSource: "manual", photoMode: "gallery", photoUrl: "",
   items: [blankItem], people: [{ id: "you", name: "Kamu" }],
-  title: "", rate: 10, feedback: "", confirmSent: false,
+  title: "", rate: 10, feedback: "", ringkasanDibagikan: false,
+  saveKey: "", savedBillId: "", savedLocally: false, saving: false, saveError: "",
 };
 const drafts = new Map<string, Draft>();
 const draftListeners = new Set<() => void>();
@@ -59,11 +67,15 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
   const draftKey = userId ?? "";
   const readDraft = () => drafts.get(draftKey) ?? emptyDraft;
   const draft = useSyncExternalStore(subscribeToDraft, readDraft, () => emptyDraft);
-  const { step, source, photoMode, photoUrl, items, people, title, rate, feedback, confirmSent } = draft;
+  const { step, source, photoMode, photoUrl, items, people, title, rate, feedback, ringkasanDibagikan, savedBillId, savedLocally, saving, saveError } = draft;
 
   function updateDraft(changes: Partial<Draft>) {
     const previous = readDraft();
-    const next = { ...previous, ...changes };
+    const edited = ["items", "people", "title", "rate"].some((key) => key in changes);
+    const next = { ...previous, ...changes, ...(edited ? {
+      saveKey: "", savedBillId: "", savedLocally: false, saveError: "", ringkasanDibagikan: false,
+      feedback: previous.savedBillId ? "Perubahan ini akan disimpan sebagai tagihan baru." : "",
+    } : {}) };
     if (previous.photoUrl && previous.photoUrl !== next.photoUrl) URL.revokeObjectURL(previous.photoUrl);
     drafts.set(draftKey, next);
     draftListeners.forEach((listener) => listener());
@@ -82,34 +94,57 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
   }
 
   function openResult() {
-    updateDraft({ feedback: "", confirmSent: false, step: "result" });
+    updateDraft({ step: "result" });
   }
 
-  function saveSharedBill() {
-    if (!userId) return false;
-
-    const entry: HistoryEntry = {
-      id: newId(), title: title.trim() || "Split Bill",
-      date: new Intl.DateTimeFormat("id-ID", {
-        dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
-      }).format(new Date()),
-      people: people.length, total: subtotal + tax, share: shares[0].total, tax: shares[0].tax,
-    };
+  async function saveBill() {
+    const current = readDraft();
+    if (current.saving || current.savedBillId) return;
+    if (!userId) {
+      updateDraft({ saveError: "Masuk kembali untuk menyimpan tagihan." });
+      return;
+    }
+    const key = current.saveKey || newId();
+    updateDraft({ saveKey: key, saving: true, saveError: "" });
     try {
-      const key = historyKey(userId);
-      // JSON rusak melempar ke catch luar: riwayat lama tidak ditimpa.
-      const entries = parseHistory(JSON.parse(localStorage.getItem(key) ?? "[]"));
-      localStorage.setItem(key, JSON.stringify([entry, ...entries]));
-      return true;
-    } catch {
-      return false;
+      const billTitle = current.title.trim() || "Split Bill";
+      const bill = await simpanTagihan({
+        title: billTitle, selfParticipantId: "you",
+        ratePercent: Number(current.rate), participants: current.people,
+        items: current.items.map((item) => ({
+          id: item.id, name: item.name, quantity: Number(item.quantity),
+          unitPrice: Number(item.price), owner: item.owner,
+        })),
+      }, key).catch((error: unknown) => {
+        if (!splitBillEndpointMissing(error)) throw error;
+        const result = splitBill({ items: current.items, people: current.people, ratePercent: Number(current.rate) });
+        const self = result.shares[0];
+        saveLocalHistory(localStorage, userId, {
+          id: key, title: billTitle,
+          date: new Intl.DateTimeFormat("id-ID", {
+            dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
+          }).format(new Date()),
+          people: current.people.length, total: result.total, share: self.total, tax: self.tax,
+        });
+        return null;
+      });
+      updateDraft({ savedBillId: bill?.id ?? key, savedLocally: !bill, saving: false });
+    } catch (error) {
+      updateDraft({ saving: false, saveError: error instanceof GalatSplitBill
+        ? error.message : "Tagihan belum bisa disimpan. Coba lagi." });
     }
   }
 
   async function shareBill() {
     const text = [title.trim() || "Split Bill", ...shares.map((person) => `${person.name}: ${rupiah(person.total)}`)].join("\n");
-    updateDraft({ feedback: "", confirmSent: false });
+    updateDraft({ feedback: "" });
     const pending = readDraft();
+    const masihTagihanYangSama = () => {
+      const current = readDraft();
+      return current.step === "result" && current.items === pending.items
+        && current.people === pending.people && current.title === pending.title
+        && current.rate === pending.rate;
+    };
     const nativeShare = Boolean(navigator.share);
     try {
       if (navigator.share) {
@@ -118,14 +153,18 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
         await navigator.clipboard.writeText(text);
       }
     } catch (error) {
-      if (readDraft() === pending && !(error instanceof DOMException && error.name === "AbortError")) {
+      if (masihTagihanYangSama() && !(error instanceof DOMException && error.name === "AbortError")) {
         updateDraft({ feedback: "Ringkasan tagihan belum bisa dibagikan." });
       }
       return;
     }
 
-    if (readDraft() === pending) {
-      updateDraft({ confirmSent: true, feedback: nativeShare ? "" : "Ringkasan disalin. Tempel dan kirim ke kontak tujuan." });
+    if (masihTagihanYangSama()) {
+      updateDraft({
+        ringkasanDibagikan: true,
+        feedback: nativeShare ? "Menu berbagi selesai." : "Ringkasan disalin. Tempel dan kirim ke kontak tujuan.",
+      });
+      await saveBill();
     }
   }
 
@@ -212,9 +251,10 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
   }
 
   if (step === "people") {
+    const belumDibagi = items.some(({ owner }) => Array.isArray(owner) && owner.length === 0);
     return <SplitScreen title="Tambah Peserta" description="Tambah anggota dan tentukan pesanan masing-masing."
       action="Lihat hasil akhir" onBack={() => setStep(source === "struk" ? "review" : "manual")}
-      onSubmit={openResult} disabled={people.some((person) => !person.name.trim())}>
+      onSubmit={openResult} disabled={belumDibagi || people.some((person) => !person.name.trim())}>
       <section className={card}>
         <h2 className="text-sm font-bold">Peserta</h2>
         {people.map((person, index) => <label key={person.id} className="block text-xs">
@@ -228,20 +268,42 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       </section>
       <section className={card}>
         <h2 className="text-sm font-bold">Pembagian pesanan</h2>
-        {items.map((item) => <label key={item.id} className="block text-xs">
-          {item.name} · {Number(item.quantity) || 0} × {rupiah(Number(item.price) || 0)}
-          <select className={field} value={item.owner} onChange={(event) => editItem(item.id, { owner: event.target.value })}>
-            <option value="all">Semua peserta (bagi rata)</option>
-            {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
-        </label>)}
+        {items.map((item) => {
+          const pilihan = Array.isArray(item.owner) ? item.owner : null;
+          const label = `${item.name} · ${item.quantity} × ${rupiah(Number(item.price))}`;
+          return <fieldset key={item.id} className="space-y-1 text-xs">
+            <legend className="font-medium">{label}</legend>
+            <select aria-label={`Pembagian ${label}`} className={field} value={typeof item.owner === "string" ? item.owner : "subset"}
+              onChange={(event) => editItem(item.id, { owner: event.target.value === "subset" ? [] : event.target.value })}>
+              <option value="all">Semua peserta (bagi rata)</option>
+              {people.map((person, index) => <option key={person.id} value={person.id}>{person.name.trim() || `Peserta ${index + 1}`}</option>)}
+              <option value="subset">Pilih peserta yang patungan</option>
+            </select>
+            {pilihan && <>
+              {people.map((person, index) => <label key={person.id} className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" className="size-4 accent-green" checked={pilihan.includes(person.id)}
+                  onChange={(event) => editItem(item.id, { owner: event.target.checked
+                    ? [...pilihan, person.id] : pilihan.filter((id) => id !== person.id) })} />
+                {person.name.trim() || `Peserta ${index + 1}`}
+              </label>)}
+              {!pilihan.length && <p>Pilih minimal satu peserta untuk pesanan ini.</p>}
+            </>}
+          </fieldset>;
+        })}
       </section>
-      <Note>Pesanan bersama dibagi rata. Pajak dibagi menurut porsi nilai pesanan setiap peserta.</Note>
+      <Note>Pilih siapa yang membayar tiap pesanan. Untuk pesanan bersama, biayanya dibagi rata di antara peserta yang dipilih. Pajak mengikuti bagian masing-masing.</Note>
     </SplitScreen>;
   }
 
   return <SplitScreen title="Hasil Akhir" description="Lihat total tagihan tiap peserta setelah pembagian selesai."
-    action="Bagikan tagihan" onBack={() => setStep("people")} onSubmit={() => void shareBill()}>
+    action={saving ? "Menyimpan…" : savedLocally ? "Tersimpan di browser ini" : savedBillId ? "Tagihan tersimpan" : "Simpan riwayat tagihan"}
+    disabled={saving || Boolean(savedBillId)}
+    onBack={saving ? undefined : () => setStep("people")} onSubmit={() => void saveBill()}
+    secondaryAction={<>
+      <Button type="button" variant="outline" className="rounded-2xl! border-green/40! text-sm font-semibold" onClick={() => void shareBill()}>Bagikan tagihan</Button>
+      {(ringkasanDibagikan || savedBillId) && <button type="button" className={`mx-auto flex justify-center px-3 ${linkAction}`}
+        disabled={saving} onClick={() => updateDraft({ ...emptyDraft })}>Kembali ke awal</button>}
+    </>}>
     <section className={`${card} bg-green-light!`}>
       <h2 className="text-sm font-bold">Rincian tagihan</h2>
       <BillTotal subtotal={subtotal} tax={tax} rate={Number(rate) || 0} />
@@ -262,24 +324,11 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       </ul>
     </section>
     <Note>Total tagihan tiap peserta mencakup pesanan dan pembagian pajak proporsional.</Note>
-    <Link href="/riwayat?tab=split-bill" className={`self-start ${linkAction}`}>Lihat riwayat Split Bill</Link>
     {feedback && <p role="status" className="text-xs">{feedback}</p>}
-    {confirmSent && <section className={card} aria-label="Konfirmasi pengiriman">
-      <p className="text-xs">Sudah mengirim ringkasan ke kontak tujuan?</p>
-      <p className="text-xs">Setelah menjawab, kamu akan kembali ke awal Split Bill.</p>
-      <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-        <button type="button" className={linkAction} onClick={() => {
-          updateDraft({ ...emptyDraft, feedback: "Tagihan belum dicatat ke riwayat." });
-        }}>Belum dikirim</button>
-        <button type="button" className="inline-flex min-h-11 items-center rounded-lg bg-green px-3 text-bone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green focus-visible:ring-offset-2 focus-visible:ring-offset-bone" onClick={() => {
-          if (!readDraft().confirmSent) return;
-          if (saveSharedBill()) {
-            updateDraft({ ...emptyDraft, feedback: "Tagihan dicatat ke riwayat." });
-          } else {
-            updateDraft({ feedback: "Riwayat tidak dapat disimpan di browser ini." });
-          }
-        }}>Sudah saya kirim</button>
-      </div>
+    {saveError && <p role="alert" className="text-sm">{saveError}</p>}
+    {savedBillId && <section className={card}>
+      <p role="status" className="text-sm">{savedLocally ? "Ringkasan tersimpan di browser ini." : "Tagihan tersimpan."}</p>
+      {!savedLocally && <Link href={`/riwayat/split-bill/${encodeURIComponent(savedBillId)}`} className={linkAction}>Lihat rincian</Link>}
     </section>}
   </SplitScreen>;
 }

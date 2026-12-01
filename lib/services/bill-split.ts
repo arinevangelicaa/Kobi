@@ -3,6 +3,7 @@
  *
  * Aturan:
  * - Item berpemilik satu peserta dibebankan penuh ke peserta itu.
+ * - Item dengan beberapa ID dibagi rata hanya di antara peserta terpilih.
  * - Item "all" (atau pemilik yang tidak dikenal) dibagi rata; sisa rupiah
  *   dibagikan satu per satu ke peserta berurutan dari yang pertama.
  * - Pajak dihitung dari subtotal lalu dialokasikan proporsional dengan
@@ -15,8 +16,8 @@ export type BillItem = {
   quantity: number | "";
   /** Harga satuan; string kosong (kolom belum diisi) dianggap 0. */
   price: number | "";
-  /** id peserta, atau "all" untuk dibagi rata. */
-  owner: string;
+  /** ID peserta, daftar ID peserta terpilih, atau "all" untuk semua peserta. */
+  owner: string | string[];
 };
 
 export type BillPerson = { id: string };
@@ -79,16 +80,18 @@ export function splitBill<P extends BillPerson>(input: {
   const tax = computeTax(subtotal, ratePercent);
   if (!people.length) return { subtotal, tax, total: subtotal + tax, shares: [] };
 
-  const known = new Set(people.map((person) => person.id));
-  const portions = people.map((person, index) => {
-    const amount = items.reduce((sum, item) => {
-      const value = itemValue(item);
-      if (item.owner === person.id) return sum + value;
-      if (item.owner !== "all" && known.has(item.owner)) return sum;
-      return sum + Math.floor(value / people.length) + Number(index < value % people.length);
-    }, 0);
-    return { ...person, amount };
-  });
+  const portions = people.map((person) => ({ ...person, amount: 0 }));
+  for (const item of items) {
+    const selected = new Set(Array.isArray(item.owner) ? item.owner : [item.owner]);
+    const matching = item.owner === "all" ? portions : portions.filter((person) => selected.has(person.id));
+    const recipients = matching.length ? matching : portions;
+    const value = itemValue(item);
+    const share = Math.floor(value / recipients.length);
+    const remainder = value % recipients.length;
+    recipients.forEach((person, index) => {
+      person.amount += share + Number(index < remainder);
+    });
+  }
 
   return { subtotal, tax, total: subtotal + tax, shares: allocateTax(portions, subtotal, tax) };
 }

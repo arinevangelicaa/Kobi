@@ -50,6 +50,16 @@ export function parseHistory(raw: unknown): HistoryEntry[] {
   return entries;
 }
 
+export function saveLocalHistory(storage: Pick<Storage, "getItem" | "setItem">, userId: string, entry: HistoryEntry) {
+  const key = historyKey(userId);
+  const raw: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+  if (!Array.isArray(raw)) throw new Error("Riwayat lokal rusak.");
+  const entries = parseHistory(raw);
+  if (!entries.some(({ id }) => id === entry.id)) {
+    storage.setItem(key, JSON.stringify([entry, ...entries]));
+  }
+}
+
 export const exampleHistory: HistoryEntry[] = [
   { id: "demo-1", title: "Makan siang · Kantin FISIP", date: "17 Sept 2026 · 13.00", people: 4, total: 88000, share: 24200, tax: 2200 },
   { id: "demo-2", title: "Nugas bareng · Kopi Sudut", date: "16 Sept 2026 · 19.30", people: 3, total: 71500, share: 27500, tax: 2500 },

@@ -7,6 +7,22 @@ const orang = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
 const jumlah = (angka: number[]) => angka.reduce((a, b) => a + b, 0);
 
 describe("splitBill", () => {
+  it("membebankan pesanan pribadi dan membagi item bersama hanya ke peserta terpilih", () => {
+    const hasil = splitBill({
+      people: orang("a", "b", "c"),
+      ratePercent: 10,
+      items: [
+        { quantity: 1, price: 20000, owner: "a" },
+        { quantity: 1, price: 30000, owner: "b" },
+        { quantity: 1, price: 10000, owner: "c" },
+        { quantity: 1, price: 12001, owner: ["b", "a"] },
+      ],
+    });
+    expect(hasil.shares.map(({ amount }) => amount)).toEqual([26001, 36000, 10000]);
+    expect(jumlah(hasil.shares.map(({ total }) => total))).toBe(79201);
+    expect(hasil.total).toBe(79201);
+  });
+
   it("contoh dari layar: tiga item dibagi rata untuk dua orang", () => {
     const items: BillItem[] = [
       { quantity: 2, price: 18000, owner: "all" },

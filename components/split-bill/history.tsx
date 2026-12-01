@@ -1,65 +1,62 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
-import { exampleHistory, historyKey, parseHistory, rupiah, type HistoryEntry } from "./history-data";
+import { useState, useSyncExternalStore } from "react";
+import { splitBillEndpointMissing } from "@/lib/split-bill-client";
+import { historyKey, parseHistory } from "./history-data";
+import HistoryError from "./history-error";
+import { HistoryList } from "./history-view";
+import { linkAction } from "./screen";
+import { useHistoryResource } from "./use-history-resource";
 
-function subscribe(listener: () => void) {
+function subscribeLocalHistory(listener: () => void) {
   window.addEventListener("storage", listener);
   return () => window.removeEventListener("storage", listener);
 }
 
-export default function SplitBillHistory({ userId }: { userId?: string }) {
-  const snapshot = useCallback(() => {
-    try {
-      return userId ? localStorage.getItem(historyKey(userId)) ?? "[]" : "[]";
-    } catch {
-      return "[]";
-    }
-  }, [userId]);
-  const serialized = useSyncExternalStore(subscribe, snapshot, () => "[]");
-  let saved: HistoryEntry[] = [];
+function readLocalHistory(serialized: string | null) {
   try {
-    saved = parseHistory(JSON.parse(serialized));
+    const records: unknown = serialized === null ? null : JSON.parse(serialized);
+    return Array.isArray(records) ? parseHistory(records) : null;
   } catch {
-    // Example entries remain available when local history is unreadable.
+    return null;
   }
-  const entries = saved.length ? saved : exampleHistory;
+}
 
-  const example = !saved.length;
-
+function LocalHistory({ userId }: { userId: string }) {
+  const serialized = useSyncExternalStore(subscribeLocalHistory, () => {
+    try {
+      return localStorage.getItem(historyKey(userId)) ?? "[]";
+    } catch {
+      return null;
+    }
+  }, () => "[]");
+  const bills = readLocalHistory(serialized);
+  if (!bills) return <p role="alert" className="text-sm">Riwayat di browser ini belum bisa dibaca.</p>;
   return <>
-    {example && <p role="note" className="rounded-xl bg-yellow/40 px-3 py-2 text-xs font-semibold">
-      Data contoh. Ini bukan tagihan nyata.
-    </p>}
-    <ul className="space-y-2.5">
-      {entries.map((entry) => (
-        <li key={entry.id} className="space-y-1.5 rounded-[20px] bg-green-light p-3">
-          <h2 className="text-sm/5 font-semibold [overflow-wrap:anywhere]">
-            {entry.title}
-            {example && <span className="ml-2 rounded-md bg-bone px-1.5 py-0.5 align-middle text-xs font-normal text-[#46665a]">Data contoh</span>}
-          </h2>
-          <div className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs/4">
-            <p className="text-[#46665a]">{entry.date}</p>
-            <p>{entry.people} peserta</p>
-          </div>
-          <dl className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <dt className="text-xs text-[#46665a]">Total tagihan</dt>
-              <dd className="text-sm font-bold">{rupiah(entry.total)}</dd>
-            </div>
-            <div className="flex items-center gap-3 rounded-xl bg-bone px-2.5 py-2">
-              <dt className="text-xs text-[#46665a]">Bagianmu</dt>
-              <dd className="text-sm font-bold">{rupiah(entry.share)}</dd>
-            </div>
-          </dl>
-          <p className="text-xs/4 text-[#46665a]">
-            Pesananmu {rupiah(entry.share - entry.tax)} {entry.tax ? `+ pajak ${rupiah(entry.tax)}` : "· tanpa pajak"} = {rupiah(entry.share)}
-          </p>
-        </li>
-      ))}
-    </ul>
-    <p className="text-xs text-[#46665a]">
-      {saved.length ? "Riwayat tersimpan di browser ini." : "Data contoh. Tagihanmu akan muncul setelah pembagian selesai."}
-    </p>
+    <p className="text-xs">Riwayat hanya tersedia di browser ini.</p>
+    <HistoryList bills={bills} />
   </>;
+}
+
+function HistoryPage({ userId, page, onPage, onRetry }: { userId?: string; page: number; onPage: (page: number) => void; onRetry: () => void }) {
+  const state = useHistoryResource(page);
+  if (state.status === "loading") return <p role="status" className="text-sm">Memuat riwayat…</p>;
+  if (state.status === "error") {
+    if (page === 1 && userId && splitBillEndpointMissing(state.error)) return <LocalHistory userId={userId} />;
+    return <HistoryError error={state.error} onRetry={onRetry} returnTo="/riwayat?tab=split-bill" />;
+  }
+  return <div className="space-y-4">
+    <HistoryList bills={state.data.bills} />
+    {(page > 1 || state.data.hasMore) && <nav aria-label="Halaman riwayat" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <button type="button" className={linkAction} disabled={page === 1} onClick={() => onPage(page - 1)}>Sebelumnya</button>
+      <span>Halaman {page}</span>
+      <button type="button" className={linkAction} disabled={!state.data.hasMore} onClick={() => onPage(page + 1)}>Berikutnya</button>
+    </nav>}
+  </div>;
+}
+
+export default function SplitBillHistory({ userId }: { userId?: string }) {
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  return <HistoryPage key={`${userId}:${page}:${attempt}`} userId={userId} page={page} onPage={setPage} onRetry={() => setAttempt((n) => n + 1)} />;
 }

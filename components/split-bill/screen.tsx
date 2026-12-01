@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 import Button from "@/components/ui/button";
 
-export function SplitScreen({ title, description, action, children, onSubmit, onBack, disabled }: {
+export function SplitScreen({ title, description, action, children, onSubmit, onBack, disabled, secondaryAction }: {
   title: string;
   description: string;
   action: string;
@@ -9,6 +10,7 @@ export function SplitScreen({ title, description, action, children, onSubmit, on
   onSubmit: (data: FormData) => void;
   onBack?: () => void;
   disabled?: boolean;
+  secondaryAction?: ReactNode;
 }) {
   return (
     <form className="flex min-h-[calc(100dvh-112px-env(safe-area-inset-bottom))] flex-col gap-4"
@@ -17,16 +19,21 @@ export function SplitScreen({ title, description, action, children, onSubmit, on
         onSubmit(new FormData(event.currentTarget));
       }}>
       <header>
-        {onBack && <button type="button" onClick={onBack} className={`-ml-1 px-1 ${linkAction}`}>Kembali</button>}
+        {onBack && (
+          <button type="button" onClick={onBack} aria-label="Kembali" className={`-ml-2 size-11 justify-center ${linkAction}`}>
+            <ArrowLeft aria-hidden="true" size={22} />
+          </button>
+        )}
         <h1 className="text-[28px]/[42px] font-bold text-orange">{title}</h1>
         <p className="mt-1 text-xs/4">{description}</p>
       </header>
       {children}
-      <div className="mt-auto">
+      <div className="mt-auto space-y-2">
         <Button type="submit" disabled={disabled}
           className="rounded-2xl! text-sm font-semibold text-bone! disabled:opacity-50">
           {action}
         </Button>
+        {secondaryAction}
       </div>
     </form>
   );
