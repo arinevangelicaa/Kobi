@@ -12,6 +12,46 @@ const formatJam = new Intl.DateTimeFormat("id-ID", {
   hourCycle: "h23",
 });
 
+export interface KelasKuliah {
+  nama: string;
+  ruang: string | null;
+  /** "HH:MM" WIB. */
+  mulai: string;
+  /** "HH:MM" WIB; kosong bila tidak terbaca. */
+  selesai: string;
+  /** 1 = Senin ... 7 = Minggu. */
+  hari: number;
+}
+
+export interface JadwalBerikutnya extends KelasKuliah {
+  /** Jumlah hari dari hari ini (0 = hari ini, 7 = pekan depan). */
+  selisih: number;
+  /** True bila kelas hari ini sudah mulai tetapi belum selesai. */
+  berlangsung: boolean;
+}
+
+/**
+ * Memilih kelas yang paling dekat. Kelas hari ini yang sudah mulai tetapi belum
+ * selesai tetap dipilih (berlangsung); baru setelah selesai ia dihitung pekan depan.
+ */
+export function pilihJadwalBerikutnya(
+  jadwal: readonly KelasKuliah[],
+  hariMinggu: number,
+  jamSekarang: string,
+): JadwalBerikutnya | null {
+  const kandidat = jadwal.map((kelas): JadwalBerikutnya => {
+    const selisihHari = (kelas.hari - hariMinggu + 7) % 7;
+    if (selisihHari !== 0 || kelas.mulai > jamSekarang) {
+      return { ...kelas, selisih: selisihHari, berlangsung: false };
+    }
+    const belumSelesai = kelas.selesai !== "" && kelas.selesai > jamSekarang;
+    return belumSelesai
+      ? { ...kelas, selisih: 0, berlangsung: true }
+      : { ...kelas, selisih: 7, berlangsung: false };
+  });
+  return kandidat.sort((a, b) => a.selisih - b.selisih || a.mulai.localeCompare(b.mulai))[0] ?? null;
+}
+
 export async function dapatkanBeranda(userId: string, sekarang = new Date()) {
   const hari = rentangHariWIB(sekarang);
   const { awal: awalMinggu } = rentangMingguWIB(hari.tanggal);
@@ -57,18 +97,17 @@ export async function dapatkanBeranda(userId: string, sekarang = new Date()) {
 
   const jamSekarang = formatJam.format(sekarang).replace(".", ":");
   const hariMinggu = new Date(`${hari.tanggal}T00:00:00Z`).getUTCDay() || 7;
-  const berikutnya = jadwal.map((kelas) => {
-    const mulai = dateKeJamStr(kelas.jam_mulai) ?? "";
-    const selisih = (kelas.hari - hariMinggu + 7) % 7;
-    return {
+  const berikutnya = pilihJadwalBerikutnya(
+    jadwal.map((kelas) => ({
       nama: kelas.mata_kuliah,
       ruang: kelas.lokasi_ruang,
-      mulai,
+      mulai: dateKeJamStr(kelas.jam_mulai) ?? "",
       selesai: dateKeJamStr(kelas.jam_selesai) ?? "",
       hari: kelas.hari,
-      selisih: selisih === 0 && mulai <= jamSekarang ? 7 : selisih,
-    };
-  }).sort((a, b) => a.selisih - b.selisih || a.mulai.localeCompare(b.mulai))[0];
+    })),
+    hariMinggu,
+    jamSekarang,
+  );
 
   const makanHariIni = catatan.filter((makan) => makan.waktu_makan >= hari.awal);
   const belumCheckin = makanHariIni.find((makan) => !makan.checkin);

@@ -100,6 +100,7 @@ export default function BerandaView({ data, nama }: {
             <p className="wrap-break-word font-semibold">{jadwal.nama}</p>
             <p>{jadwal.mulai.replace(":", ".")}–{jadwal.selesai.replace(":", ".")}</p>
             {jadwal.ruang && <p className="wrap-break-word font-semibold">{jadwal.ruang}</p>}
+            {jadwal.berlangsung && <p className="col-span-full font-semibold">Sedang berlangsung</p>}
             {jadwal.selisih > 0 && <p className="col-span-full">{namaHari[jadwal.hari - 1]}{jadwal.selisih === 7 ? " depan" : ""}</p>}
           </div>
         ) : <p className="text-xs">Belum ada jadwal kuliah.</p>}
