@@ -6,6 +6,7 @@ import { recommendationQuerySchema } from "@/lib/validation/recommendation";
 export type InputRekomendasi = z.input<typeof recommendationQuerySchema>;
 
 const rekomendasiSchema = z.object({
+  rekomendasi_id: z.guid().nullish(),
   menu_item_id: z.string(),
   vendor_id: z.string(),
   nama_warung: z.string(),
@@ -46,10 +47,32 @@ export class GalatRekomendasiClient extends Error {
 const PESAN_SESI_HABIS = "Sesi kamu berakhir. Masuk kembali untuk melanjutkan.";
 
 /** Pesan cadangan bila respons galat tidak berisi JSON (mis. halaman galat dari proxy). */
-function pesanCadangan(status: number): string {
+function pesanCadangan(status: number, pesanDefault: string): string {
   if (status === 429) return "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.";
   if (status === 503) return "Layanan sedang tidak tersedia. Coba lagi sebentar lagi.";
-  return "Rekomendasi belum bisa dimuat. Coba lagi.";
+  return pesanDefault;
+}
+
+async function kirimPermintaan(path: string, init: RequestInit, pesanDefault: string): Promise<Response> {
+  const respons = await fetch(path, init).catch(() => {
+    throw new GalatRekomendasiClient("Koneksi terputus. Periksa jaringan lalu coba lagi.", "NETWORK");
+  });
+
+  // Proxy dapat mengalihkan sesi yang habis ke halaman login.
+  if (respons.status === 401 || respons.redirected) {
+    throw new GalatRekomendasiClient(PESAN_SESI_HABIS, "UNAUTHORIZED", 401);
+  }
+
+  if (!respons.ok) {
+    const data = await respons.json().catch(() => null) as { error?: { message?: unknown; code?: unknown } } | null;
+    const galat = data?.error;
+    throw new GalatRekomendasiClient(
+      typeof galat?.message === "string" && galat.message ? galat.message : pesanCadangan(respons.status, pesanDefault),
+      typeof galat?.code === "string" && galat.code ? galat.code : `HTTP_${respons.status}`,
+      respons.status,
+    );
+  }
+  return respons;
 }
 
 /**
@@ -67,34 +90,28 @@ export async function mintaRekomendasi(input: InputRekomendasi): Promise<HasilRe
     );
   }
 
-  const respons = await fetch("/api/recommendations", {
+  const respons = await kirimPermintaan("/api/recommendations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parsed.data),
-  }).catch(() => {
-    throw new GalatRekomendasiClient("Koneksi terputus. Periksa jaringan lalu coba lagi.", "NETWORK");
-  });
-
-  // Sesi habis: proxy mengalihkan ke /login (HTML dengan status akhir 200) atau API membalas 401.
-  if (respons.status === 401 || respons.redirected) {
-    throw new GalatRekomendasiClient(PESAN_SESI_HABIS, "UNAUTHORIZED", 401);
-  }
+  }, "Rekomendasi belum bisa dimuat. Coba lagi.");
 
   const data: unknown = await respons.json().catch(() => null);
-
-  if (!respons.ok) {
-    const galat = (data as { error?: { message?: unknown; code?: unknown } } | null)?.error;
-    // Pesan dari API dipakai apa adanya; pesan cadangan hanya bila kosong atau bukan JSON.
-    throw new GalatRekomendasiClient(
-      typeof galat?.message === "string" && galat.message ? galat.message : pesanCadangan(respons.status),
-      typeof galat?.code === "string" && galat.code ? galat.code : `HTTP_${respons.status}`,
-      respons.status,
-    );
-  }
 
   const hasil = responsSchema.safeParse(data);
   if (!hasil.success) {
     throw new GalatRekomendasiClient("Respons tidak dikenali. Periksa koneksi lalu coba lagi.", "INVALID_RESPONSE");
   }
   return { rekomendasi: hasil.data.recommendations };
+}
+
+export async function pilihRekomendasi(id: string): Promise<void> {
+  const respons = await kirimPermintaan(`/api/recommendations/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "diterima" }),
+  }, "Pilihan belum bisa disimpan. Coba lagi.");
+  if (respons.status !== 204) {
+    throw new GalatRekomendasiClient("Konfirmasi pilihan belum diterima. Coba lagi.", "INVALID_RESPONSE");
+  }
 }

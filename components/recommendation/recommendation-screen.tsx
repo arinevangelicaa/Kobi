@@ -10,6 +10,7 @@ import { ambilLokasi, GalatLokasi, LOKASI_PUSAT_KAMPUS } from "@/components/reco
 import {
   GalatRekomendasiClient,
   mintaRekomendasi,
+  pilihRekomendasi,
   type ItemRekomendasi,
 } from "@/lib/recommendation-client";
 import { recommendationQuerySchema } from "@/lib/validation/recommendation";
@@ -64,7 +65,24 @@ function Pilihan({
 }
 
 function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: number }) {
+  const [pilihan, setPilihan] = useState<"awal" | "menyimpan" | "dipilih" | GalatRekomendasiClient>("awal");
+  const menyimpan = pilihan === "menyimpan";
+  const dipilih = pilihan === "dipilih";
   const garisLurus = item.sumber_jarak === "estimasi";
+
+  async function simpanPilihan() {
+    if (!item.rekomendasi_id || menyimpan || dipilih) return;
+    setPilihan("menyimpan");
+    try {
+      await pilihRekomendasi(item.rekomendasi_id);
+      setPilihan("dipilih");
+    } catch (galat) {
+      setPilihan(galat instanceof GalatRekomendasiClient
+        ? galat
+        : new GalatRekomendasiClient("Pilihan belum bisa disimpan. Coba lagi.", "UNKNOWN"));
+    }
+  }
+
   return (
     <li className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-green/10 ring-inset">
       <div className="flex items-start justify-between gap-3">
@@ -95,6 +113,28 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           ? `Cocok untuk menutup kebutuhan protein: ± ${angka.format(item.estimasi_protein_g)} g protein per porsi.`
           : "Pilihan yang masih muat di anggaran dan sela waktumu."}
       </p>
+      {item.rekomendasi_id && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={menyimpan || dipilih}
+            onClick={() => void simpanPilihan()}
+            className="min-h-11 rounded-xl! border-green/30! text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-75"
+          >
+            {dipilih ? "Dipilih" : menyimpan ? "Menyimpan pilihan…" : "Pilih menu ini"}
+          </Button>
+          <div role="status" className="sr-only">{dipilih && `Pilihan ${item.nama_menu} tersimpan.`}</div>
+          {pilihan instanceof GalatRekomendasiClient && (
+            <p role="alert" className="text-sm">
+              {pilihan.message}
+              {pilihan.kode === "UNAUTHORIZED" && (
+                <> <Link href="/login?callbackUrl=%2Frekomendasi" className="font-semibold underline">Masuk lagi</Link></>
+              )}
+            </p>
+          )}
+        </>
+      )}
     </li>
   );
 }
@@ -346,9 +386,12 @@ export default function RecommendationScreen() {
           <>
             <ol className="grid gap-2">
               {hasil.map((item, indeks) => (
-                <KartuRekomendasi key={item.menu_item_id} item={item} urutan={indeks + 1} />
+                <KartuRekomendasi key={item.rekomendasi_id ?? item.menu_item_id} item={item} urutan={indeks + 1} />
               ))}
             </ol>
+            {hasil.some((item) => !item.rekomendasi_id) && (
+              <p className="text-sm">Pilihan belum bisa disimpan untuk hasil ini. Coba cari lagi.</p>
+            )}
             {adaGarisLurus && (
               <p className="text-xs leading-4 text-green/75">
                 Jarak dihitung garis lurus dari titik yang kamu pilih (lokasimu atau pusat kampus), bukan lewat jalan, jadi

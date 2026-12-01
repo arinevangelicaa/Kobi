@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GalatRekomendasiClient, mintaRekomendasi } from "@/lib/recommendation-client";
+import { GalatRekomendasiClient, mintaRekomendasi, pilihRekomendasi } from "@/lib/recommendation-client";
 
 const input = { latitude: -7.7634, longitude: 110.3736, batas_anggaran: 20000, sela_waktu_menit: 45 };
+const rekomendasiId = "3400d508-80d4-449e-9871-90a03ffccdd2";
 
 const item = {
   menu_item_id: "m1",
@@ -59,6 +60,13 @@ describe("mintaRekomendasi", () => {
   it("menerima daftar kosong", async () => {
     stubFetch(Response.json({ success: true, count: 0, recommendations: [] }));
     expect((await mintaRekomendasi(input)).rekomendasi).toEqual([]);
+  });
+
+  it("menerima ID riwayat yang tersimpan dan hasil yang belum tersimpan", async () => {
+    const tersimpan = { ...item, rekomendasi_id: rekomendasiId };
+    const belumTersimpan = { ...item, rekomendasi_id: null };
+    stubFetch(Response.json({ success: true, recommendations: [tersimpan, belumTersimpan] }));
+    expect((await mintaRekomendasi(input)).rekomendasi).toEqual([tersimpan, belumTersimpan]);
   });
 
   it("menolak masukan tidak valid tanpa memanggil jaringan", async () => {
@@ -135,5 +143,29 @@ describe("mintaRekomendasi", () => {
     expect((await galatDari(mintaRekomendasi(input))).kode).toBe("INVALID_RESPONSE");
     stubFetch(Response.json({ success: true, recommendations: [{ ...item, sumber_jarak: "gps" }] }));
     expect((await galatDari(mintaRekomendasi(input))).kode).toBe("INVALID_RESPONSE");
+  });
+});
+
+describe("pilihRekomendasi", () => {
+  it("menyimpan status diterima memakai ID rekomendasi dan menerima 204", async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }));
+    await expect(pilihRekomendasi(rekomendasiId)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith(`/api/recommendations/${rekomendasiId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "diterima" }),
+    });
+  });
+
+  it("meneruskan pesan galat simpan serta mengenali sesi habis", async () => {
+    stubFetch(Response.json({ error: { code: "NOT_FOUND", message: "Rekomendasi tidak ditemukan." } }, { status: 404 }));
+    expect(await galatDari(pilihRekomendasi(rekomendasiId))).toMatchObject({ kode: "NOT_FOUND", status: 404 });
+    stubFetch(responsRedirect());
+    expect(await galatDari(pilihRekomendasi(rekomendasiId))).toMatchObject({ kode: "UNAUTHORIZED", status: 401 });
+  });
+
+  it("menolak respons sukses yang tidak sesuai kontrak", async () => {
+    stubFetch(Response.json({}));
+    expect(await galatDari(pilihRekomendasi(rekomendasiId))).toMatchObject({ kode: "INVALID_RESPONSE" });
   });
 });
