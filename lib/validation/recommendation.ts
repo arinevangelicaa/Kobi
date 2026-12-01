@@ -15,3 +15,7 @@ export const recommendationQuerySchema = z.object({
 });
 
 export type RecommendationQueryInput = z.infer<typeof recommendationQuerySchema>;
+
+export const recommendationStatusSchema = z.strictObject({
+  status: z.enum(["diterima", "diabaikan"]),
+});
