@@ -1,9 +1,7 @@
 import AuthHeader from "@/components/auth/authheader";
 import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
-import GoogleButton from "@/components/auth/googlebutton";
 
-import Divider from "@/components/ui/divider";
 import Input from "@/components/ui/input";
 
 export default function SignupPage() {
@@ -22,8 +20,6 @@ export default function SignupPage() {
           <Input type="password" name="password" aria-label="Password" placeholder="Password" autoComplete="new-password" minLength={8} required />
         </CredentialsForm>
 
-        <Divider />
-        <GoogleButton />
         <AuthFooter mode="signup" />
       </section>
     </main>

@@ -1,10 +1,10 @@
 import type { NextAuthConfig } from "next-auth";
 
 /**
- * Konfigurasi ringan tanpa Prisma atau argon2, dipakai middleware.ts.
+ * Konfigurasi ringan tanpa Prisma atau argon2, dipakai proxy.ts.
  *
  * lib/auth.ts memperluas berkas ini dengan Credentials provider untuk Route
- * Handler. Pemisahan ini supaya middleware (jalan di setiap permintaan) tidak
+ * Handler. Pemisahan ini supaya proxy (jalan di setiap permintaan) tidak
  * ikut memuat Prisma Client dan binding native argon2.
  */
 export const authConfig = {
@@ -25,7 +25,6 @@ export const authConfig = {
       const rutePublik =
         nextUrl.pathname === "/" ||
         nextUrl.pathname.startsWith("/login") ||
-        nextUrl.pathname.startsWith("/register") ||
         nextUrl.pathname.startsWith("/signup") ||
         nextUrl.pathname === "/forgot-password" ||
         nextUrl.pathname === "/reset-password" ||

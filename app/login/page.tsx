@@ -1,11 +1,7 @@
-import Link from "next/link";
-
 import AuthHeader from "@/components/auth/authheader";
 import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
-import GoogleButton from "@/components/auth/googlebutton";
 
-import Divider from "@/components/ui/divider";
 import Input from "@/components/ui/input";
 
 export default function LoginPage() {
@@ -36,21 +32,7 @@ export default function LoginPage() {
             autoComplete="current-password"
             required
           />
-
-          <div className="flex justify-end">
-            <Link
-              href="/forgot-password"
-              className="text-sm text-green hover:underline"
-            >
-              forgot password?
-            </Link>
-          </div>
-
         </CredentialsForm>
-
-        <Divider />
-
-        <GoogleButton mode="login" />
 
         <AuthFooter mode="login" />
       </section>
