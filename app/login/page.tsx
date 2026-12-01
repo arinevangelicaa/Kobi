@@ -8,9 +8,9 @@ import { pathRedirectAman } from "@/lib/safe-redirect";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+  searchParams: Promise<{ callbackUrl?: string | string[]; daftar?: string | string[] }>;
 }) {
-  const { callbackUrl } = await searchParams;
+  const { callbackUrl, daftar } = await searchParams;
 
   return (
     <main className="flex-1 bg-yellow">
@@ -20,6 +20,15 @@ export default async function LoginPage({
         <h2 className="relative -top-4 mb-2 text-center text-4xl font-bold text-green">
           Login
         </h2>
+
+        {daftar === "berhasil" && (
+          <p
+            role="status"
+            className="mb-3 rounded-xl bg-cream px-3 py-2 text-sm font-medium text-green"
+          >
+            Akun berhasil dibuat. Silakan login dengan email dan password tadi.
+          </p>
+        )}
 
         <CredentialsForm mode="login" callbackUrl={pathRedirectAman(callbackUrl)}>
           <Input

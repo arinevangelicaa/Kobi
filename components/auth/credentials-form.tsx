@@ -53,7 +53,7 @@ export default function CredentialsForm({
         }
 
         berpindah = true;
-        router.replace("/login");
+        router.replace("/login?daftar=berhasil");
         return;
       }
 
