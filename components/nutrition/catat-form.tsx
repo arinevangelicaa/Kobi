@@ -49,7 +49,8 @@ export default function CatatForm() {
     setInfo("");
     try {
       const baru = await request();
-      setHasil(baru);
+      // Respons reproses tidak membawa gizi_harian; pertahankan yang sudah ada.
+      setHasil((sebelumnya) => ({ ...baru, gizi_harian: baru.gizi_harian ?? sebelumnya?.gizi_harian }));
       if (jenis === "ulangi" && !baru.meal.estimasi) setInfo(PESAN_TERTUNDA);
       if (jenis === "ulangi" && baru.meal.estimasi) router.refresh();
     } catch (error) {
