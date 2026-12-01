@@ -14,10 +14,12 @@ function PasswordField({
   name,
   label,
   placeholder,
+  invalid,
 }: {
   name: string;
   label: string;
   placeholder: string;
+  invalid: boolean;
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -31,14 +33,16 @@ function PasswordField({
           type={visible ? "text" : "password"}
           placeholder={placeholder}
           autoComplete="new-password"
-          aria-describedby="password-requirements"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? "password-requirements recovery-message" : "password-requirements"}
           minLength={minimumPasswordLength}
           className="rounded-xl! border-[#e7dabb]! pr-[52px]! pl-4! text-xs placeholder:text-[#617569]!"
           required
         />
         <button
           type="button"
-          aria-label={`${visible ? "Sembunyikan" : "Tampilkan"} ${label.toLowerCase()}`}
+          aria-label={`Tampilkan ${label.toLowerCase()}`}
+          aria-pressed={visible}
           aria-controls={name}
           onClick={() => setVisible(!visible)}
           className="absolute inset-y-1 right-1.5 inline-flex w-10 items-center justify-center rounded-lg text-green hover:bg-green/5 focus-visible:outline-2"
@@ -57,6 +61,7 @@ function PasswordField({
 export default function PasswordRecoveryForm({ mode }: { mode: "forgot" | "reset" }) {
   const reset = mode === "reset";
   const [message, setMessage] = useState("");
+  const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,16 +71,19 @@ export default function PasswordRecoveryForm({ mode }: { mode: "forgot" | "reset
       const password = String(data.get("password") ?? "");
 
       if (!/\p{L}/u.test(password) || !/\p{N}/u.test(password)) {
+        setInvalid(true);
         setMessage("Gunakan huruf dan angka pada password baru.");
         return;
       }
 
       if (password !== data.get("confirm-password")) {
+        setInvalid(true);
         setMessage("Konfirmasi password tidak sama.");
         return;
       }
     }
 
+    setInvalid(false);
     setMessage("Pemulihan password belum tersedia.");
   }
 
@@ -83,14 +91,17 @@ export default function PasswordRecoveryForm({ mode }: { mode: "forgot" | "reset
     <form
       method="post"
       onSubmit={handleSubmit}
-      onChange={() => setMessage("")}
+      onChange={() => {
+        setMessage("");
+        setInvalid(false);
+      }}
       className={clsx("flex flex-col", reset ? "mt-2.5 gap-2.5" : "mt-5 gap-5")}
     >
       {reset ? (
         <>
           <div className="mb-0.5 flex flex-col gap-5">
-            <PasswordField name="password" label="Password baru" placeholder="Masukkan password baru" />
-            <PasswordField name="confirm-password" label="Konfirmasi password" placeholder="Ketik ulang password baru" />
+            <PasswordField name="password" label="Password baru" placeholder="Masukkan password baru" invalid={invalid} />
+            <PasswordField name="confirm-password" label="Konfirmasi password" placeholder="Ketik ulang password baru" invalid={invalid} />
           </div>
           <p
             id="password-requirements"
@@ -121,7 +132,7 @@ export default function PasswordRecoveryForm({ mode }: { mode: "forgot" | "reset
       >
         {reset ? "Atur ulang password" : "Kirim tautan"}
       </Button>
-      {message && <p role="alert" className="text-sm font-medium">{message}</p>}
+      {message && <p id="recovery-message" role="alert" className="text-sm font-medium">{message}</p>}
     </form>
   );
 }
