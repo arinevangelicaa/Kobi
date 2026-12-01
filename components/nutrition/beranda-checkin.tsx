@@ -60,7 +60,7 @@ export default function BerandaCheckin({
   }
 
   return (
-    <BerandaCard judul="CheckIn">
+    <BerandaCard judul="Check-in">
       {!data.id ? (
         <p className="text-xs">{data.sudahLengkap ? "Check-in untuk semua catatan makan hari ini sudah lengkap." : "Catat makanan hari ini untuk mengisi check-in."}</p>
       ) : (
@@ -75,7 +75,7 @@ export default function BerandaCheckin({
                 {skala.map((nilai) => (
                   <label key={nilai} title={LABEL_SKALA[nilai - 1]}>
                     <input type="radio" name={nama} value={nilai} required aria-label={`${label}: ${nilai}, ${LABEL_SKALA[nilai - 1].toLowerCase()}`} className="peer sr-only" />
-                    <span aria-hidden="true" className="grid h-8 cursor-pointer place-items-center rounded-lg bg-[#d9d9d9] text-xs text-green/75 peer-checked:bg-green peer-checked:text-bone peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-green">
+                    <span aria-hidden="true" className="grid h-8 cursor-pointer place-items-center rounded-lg bg-[#d9d9d9] text-sm font-semibold text-green peer-checked:bg-green peer-checked:text-bone peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-green">
                       {nilai}
                     </span>
                   </label>
