@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { splitBill } from "@/lib/services/bill-split";
-import { historyKey, rupiah, type HistoryEntry } from "./history-data";
+import { historyKey, newId, parseHistory, rupiah, type HistoryEntry } from "./history-data";
 import { card, field, linkAction, Note, SplitScreen } from "./screen";
 import SourcePicker from "./source-picker";
 
 type Step = "source" | "upload" | "review" | "manual" | "people" | "result";
-type Item = { id: string; name: string; quantity: number; price: number | ""; owner: string };
+type Item = { id: string; name: string; quantity: number | ""; price: number | ""; owner: string };
+/** Kolom angka boleh kosong saat diketik; kosong dihitung 0. */
+const numberFromField = (value: string) => value === "" ? "" : Number(value);
 const blankItem: Item = { id: "initial", name: "", quantity: 1, price: "", owner: "all" };
 const exampleItems: Item[] = [
   { id: "nasi", name: "Nasi ayam geprek", quantity: 2, price: 18000, owner: "all" },
@@ -25,7 +27,7 @@ type Draft = {
   items: Item[];
   people: { id: string; name: string }[];
   title: string;
-  rate: number;
+  rate: number | "";
   feedback: string;
   confirmSent: boolean;
 };
@@ -73,7 +75,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
 
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
-  const { subtotal, tax, shares } = splitBill({ items, people, ratePercent: rate });
+  const { subtotal, tax, shares } = splitBill({ items, people, ratePercent: Number(rate) });
 
   function editItem(id: string, changes: Partial<Item>) {
     updateDraft({ items: readDraft().items.map((item) => item.id === id ? { ...item, ...changes } : item) });
@@ -87,7 +89,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     if (!userId) return false;
 
     const entry: HistoryEntry = {
-      id: crypto.randomUUID(), title: title.trim() || "Split Bill",
+      id: newId(), title: title.trim() || "Split Bill",
       date: new Intl.DateTimeFormat("id-ID", {
         dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
       }).format(new Date()),
@@ -95,7 +97,13 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     };
     try {
       const key = historyKey(userId);
-      const entries = JSON.parse(localStorage.getItem(key) ?? "[]") as HistoryEntry[];
+      let stored: unknown = [];
+      try {
+        stored = JSON.parse(localStorage.getItem(key) ?? "[]");
+      } catch {
+        // Riwayat rusak tidak bisa dibaca; mulai ulang dari daftar kosong.
+      }
+      const entries = parseHistory(stored);
       localStorage.setItem(key, JSON.stringify([entry, ...entries]));
       return true;
     } catch {
@@ -131,7 +139,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       onContinue={(selected) => {
       updateDraft({
         source: selected, feedback: "", step: selected === "struk" ? "upload" : "manual",
-        ...(selected !== source ? { items: [blankItem], photoUrl: "" } : {}),
+        ...(selected !== source ? { photoUrl: "" } : {}),
       });
     }} />;
   }
@@ -154,7 +162,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
                 aria-label={label} className="sr-only" onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   if (!file) return;
-                  updateDraft({ photoMode: mode, photoUrl: URL.createObjectURL(file), items: [blankItem] });
+                  updateDraft({ photoMode: mode, photoUrl: URL.createObjectURL(file) });
                 }} />
             </label>)}
         </div>
@@ -176,7 +184,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     return <SplitScreen title={review ? "Tinjau Hasil" : "Catat Manual"}
       description={review ? "Sesuaikan item dan total dengan strukmu." : "Tulis item, harga, dan jumlah pesanan secara manual."}
       action="Tambah peserta" onBack={() => setStep(review ? "upload" : "source")} onSubmit={() => setStep("people")}
-      disabled={!items.length || subtotal === 0 || items.some((item) => !item.name.trim() || item.price === "")}>
+      disabled={!items.length || subtotal === 0 || items.some((item) => !item.name.trim() || item.price === "" || Number(item.quantity) < 1)}>
       <section className={`${card} ${review ? "bg-green-light!" : ""}`}>
         <h2 className="text-sm font-bold">{review ? "Hasil ekstraksi contoh" : "Item pesanan"}</h2>
         <label className="block text-xs">Nama tagihan
@@ -188,24 +196,21 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
               <input required className={field} value={item.name} maxLength={80} onChange={(event) => editItem(item.id, { name: event.target.value })} />
             </label>
             <label className="block text-xs">Jumlah
-              <input required type="number" min="1" max="999" className={field} value={item.quantity || ""} onChange={(event) => editItem(item.id, { quantity: Number(event.target.value) })} />
+              <input required type="number" min="1" max="999" className={field} value={item.quantity} onChange={(event) => editItem(item.id, { quantity: numberFromField(event.target.value) })} />
             </label>
             <label className="block text-xs">Harga satuan (Rp)
               <input required type="number" min="0" max="100000000" className={field} value={item.price}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  editItem(item.id, { price: value === "" ? "" : Number(value) });
-                }} />
+                onChange={(event) => editItem(item.id, { price: numberFromField(event.target.value) })} />
             </label>
             <button type="button" className={`${linkAction} font-normal!`} aria-label={`Hapus item ${index + 1}`}
               onClick={() => updateDraft({ items: items.filter((entry) => entry.id !== item.id) })}>Hapus item</button>
           </fieldset>)}
         </div>
-        <button type="button" className={linkAction} onClick={() => updateDraft({ items: [...items, { ...blankItem, id: crypto.randomUUID() }] })}>Tambah item</button>
+        <button type="button" className={linkAction} onClick={() => updateDraft({ items: [...items, { ...blankItem, id: newId() }] })}>Tambah item</button>
         <label className="block text-xs">Pajak (%)
-          <input type="number" min="0" max="100" className={field} value={rate} onChange={(event) => updateDraft({ rate: Number(event.target.value) })} />
+          <input type="number" min="0" max="100" className={field} value={rate} onChange={(event) => updateDraft({ rate: numberFromField(event.target.value) })} />
         </label>
-        <BillTotal subtotal={subtotal} tax={tax} rate={rate} />
+        <BillTotal subtotal={subtotal} tax={tax} rate={Number(rate) || 0} />
       </section>
       <Note>Setelah item dan harga sesuai, tambahkan peserta dan tentukan siapa yang menanggung setiap pesanan.</Note>
     </SplitScreen>;
@@ -224,12 +229,12 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
             updateDraft({ people: people.map((entry) => entry.id === person.id ? { ...entry, name } : entry) });
           }} />
         </label>)}
-        <button type="button" className={linkAction} onClick={() => updateDraft({ people: [...people, { id: crypto.randomUUID(), name: "" }] })}>Tambah peserta</button>
+        <button type="button" className={linkAction} onClick={() => updateDraft({ people: [...people, { id: newId(), name: "" }] })}>Tambah peserta</button>
       </section>
       <section className={card}>
         <h2 className="text-sm font-bold">Pembagian pesanan</h2>
         {items.map((item) => <label key={item.id} className="block text-xs">
-          {item.name} · {item.quantity} × {rupiah(Number(item.price))}
+          {item.name} · {Number(item.quantity) || 0} × {rupiah(Number(item.price) || 0)}
           <select className={field} value={item.owner} onChange={(event) => editItem(item.id, { owner: event.target.value })}>
             <option value="all">Semua peserta (bagi rata)</option>
             {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
@@ -244,7 +249,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     action="Bagikan tagihan" onBack={() => setStep("people")} onSubmit={() => void shareBill()}>
     <section className={`${card} bg-green-light!`}>
       <h2 className="text-sm font-bold">Rincian tagihan</h2>
-      <BillTotal subtotal={subtotal} tax={tax} rate={rate} />
+      <BillTotal subtotal={subtotal} tax={tax} rate={Number(rate) || 0} />
     </section>
     <section className={card}>
       <h2 className="text-sm font-bold">Bagian peserta</h2>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { newId, parseHistory } from "@/components/split-bill/history-data";
 import { allocateTax, computeSubtotal, computeTax, splitBill, type BillItem } from "@/lib/services/bill-split";
 
 const orang = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
@@ -110,6 +111,7 @@ describe("splitBill", () => {
     const hasil = splitBill({
       items: [
         { quantity: 2, price: "", owner: "all" },
+        { quantity: "", price: 7000, owner: "all" },
         { quantity: Number.NaN, price: 5000, owner: "all" },
         { quantity: 1, price: -100, owner: "all" },
         { quantity: 1, price: 2000, owner: "all" },
@@ -136,6 +138,31 @@ describe("computeSubtotal dan computeTax", () => {
     expect(computeTax(10005, 10)).toBe(1001);
     expect(computeTax(10004, 10)).toBe(1000);
     expect(computeTax(1000, -5)).toBe(0);
+  });
+});
+
+describe("parseHistory dan newId", () => {
+  const valid = { id: "a", title: "Makan", date: "1 Jan 2026", people: 2, total: 1000, share: 500, tax: 0 };
+
+  it("menyaring entri rusak, kembar, dan non-array", () => {
+    expect(parseHistory(null)).toEqual([]);
+    expect(parseHistory({})).toEqual([]);
+    const hasil = parseHistory([
+      valid, valid,
+      { ...valid, id: "b", total: "1000" },
+      { ...valid, id: "c", share: Number.NaN },
+      { ...valid, id: "d", people: -1 },
+      { ...valid, id: "" },
+      null, 5, "x",
+      { ...valid, id: "e", ekstra: true },
+    ]);
+    expect(hasil.map((e) => e.id)).toEqual(["a", "e"]);
+    expect(hasil[1]).not.toHaveProperty("ekstra");
+  });
+
+  it("newId selalu menghasilkan id berbeda", () => {
+    const ids = new Set(Array.from({ length: 50 }, () => newId()));
+    expect(ids.size).toBe(50);
   });
 });
 

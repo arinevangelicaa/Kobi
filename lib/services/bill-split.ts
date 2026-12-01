@@ -11,7 +11,8 @@
  */
 
 export type BillItem = {
-  quantity: number;
+  /** Jumlah; string kosong (kolom belum diisi) dianggap 0. */
+  quantity: number | "";
   /** Harga satuan; string kosong (kolom belum diisi) dianggap 0. */
   price: number | "";
   /** id peserta, atau "all" untuk dibagi rata. */
@@ -40,7 +41,7 @@ function wholeRupiah(value: number): number {
 }
 
 export function itemValue(item: Pick<BillItem, "quantity" | "price">): number {
-  return wholeRupiah(Number(item.price)) * wholeRupiah(item.quantity);
+  return wholeRupiah(Number(item.price)) * wholeRupiah(Number(item.quantity));
 }
 
 export function computeSubtotal(items: Pick<BillItem, "quantity" | "price">[]): number {

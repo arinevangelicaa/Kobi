@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { exampleHistory, historyKey, rupiah, type HistoryEntry } from "./history-data";
+import { exampleHistory, historyKey, parseHistory, rupiah, type HistoryEntry } from "./history-data";
 
 function subscribe(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -19,8 +19,7 @@ export default function SplitBillHistory({ userId }: { userId?: string }) {
   const serialized = useSyncExternalStore(subscribe, snapshot, () => "[]");
   let saved: HistoryEntry[] = [];
   try {
-    const parsed = JSON.parse(serialized);
-    if (Array.isArray(parsed)) saved = parsed;
+    saved = parseHistory(JSON.parse(serialized));
   } catch {
     // Example entries remain available when local history is unreadable.
   }
