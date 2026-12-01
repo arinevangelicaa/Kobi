@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import HistoryEstimateRetry from "@/components/nutrition/history-estimate-retry";
+import IkonMakan from "@/components/nutrition/ikon-makan";
 import Disclaimer from "@/components/ui/disclaimer";
 import { dapatkanRiwayatMakan, type EntriRiwayatMakan, type JenisRiwayatMakan } from "@/lib/services/meal-history";
 
@@ -26,16 +27,6 @@ function WaktuMakan({ waktu, analisis = false }: { waktu: string; analisis?: boo
     <time dateTime={waktu} className="text-[11px]/4">
       {tanggal.format(waktuMakan)}{analisis ? ` · ${pukul.replace(".", ":")}` : ` ${pukul.replace(":", ".")}`}
     </time>
-  );
-}
-
-function IkonMakan() {
-  return (
-    <span aria-hidden="true" className="grid size-[72px] shrink-0 place-items-center rounded-xl bg-bone text-green">
-      <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4.5-3.5 8H17" />
-      </svg>
-    </span>
   );
 }
 
