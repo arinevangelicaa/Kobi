@@ -15,7 +15,7 @@ const menu = [
 export default function BottomNavigation() {
   const segment = useSelectedLayoutSegment();
   const splitBill = segment === "split-bill";
-  const homeCream = segment === "catat" || segment === "profil";
+  const homeCream = segment === "catat" || segment === "profil" || segment === "riwayat";
 
   return (
     <nav
@@ -28,6 +28,7 @@ export default function BottomNavigation() {
           let src = `/assets/beranda/${icon}.svg`;
           if (splitBill) src = `/assets/split-bill${href}.svg`;
           if (homeCream && href === "/beranda") src = "/assets/catat/home.svg";
+          if (aktif && href === "/riwayat") src = "/assets/riwayat/active-history.svg";
           if (aktif && href === "/catat") src = "/assets/catat/active-catat.svg";
           if (aktif && href === "/profil") src = "/assets/profil/active-profile.svg";
 
