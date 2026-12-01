@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bacaKonfigurasiPool, POOL_MAX_BATAS, POOL_MAX_DEFAULT } from "@/lib/db";
+import { bacaKonfigurasiPool, OPSI_SESI_DB, POOL_MAX_BATAS, POOL_MAX_DEFAULT } from "@/lib/db";
 
 const URL_DB = "postgresql://u:p@host:5432/kobi";
 
@@ -87,5 +87,11 @@ describe("bacaKonfigurasiPool", () => {
   it("tidak memuat pengaturan yang menonaktifkan verifikasi sertifikat", () => {
     const k = bacaKonfigurasiPool({ DATABASE_URL: `${URL_DB}?sslmode=require` });
     expect(JSON.stringify(k)).not.toContain("rejectUnauthorized");
+  });
+});
+
+describe("OPSI_SESI_DB", () => {
+  it("memaksa zona waktu sesi UTC supaya sesuai asumsi adapter timestamptz", () => {
+    expect(OPSI_SESI_DB).toBe("-c timezone=UTC");
   });
 });
