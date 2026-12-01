@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
 
@@ -24,12 +25,14 @@ const statistikTiles = [
 ] as const;
 
 export default function ProfilView({ statistik }: { statistik: StatistikProfil | null }) {
+  const router = useRouter();
   const [data, setData] = useState<DataProfil | null>(null);
   const [percobaan, setPercobaan] = useState(0);
   const [galat, setGalat] = useState("");
   const [pesan, setPesan] = useState("");
   const [mode, setMode] = useState<ModeEditor | null>(null);
   const [keluar, setKeluar] = useState(false);
+  const [galatKeluar, setGalatKeluar] = useState("");
   const [jadwal, setJadwal] = useState<Jadwal[] | null>(null);
   const [galatJadwal, setGalatJadwal] = useState("");
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
@@ -44,6 +47,16 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
     });
     return () => controller.abort();
   }, [percobaan]);
+
+  useEffect(() => {
+    // Kembali lewat tombol "back" bisa memulihkan halaman dari bfcache dengan
+    // state "Sedang keluar…" yang basi.
+    const pulihkan = (event: PageTransitionEvent) => {
+      if (event.persisted) setKeluar(false);
+    };
+    window.addEventListener("pageshow", pulihkan);
+    return () => window.removeEventListener("pageshow", pulihkan);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,10 +95,17 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
   async function logout() {
     setKeluar(true);
     setPesan("");
+    setGalatKeluar("");
     try {
-      await signOut({ redirectTo: "/login" });
+      // Tanpa redirect otomatis: pindah halaman hanya setelah keluar benar-benar
+      // berhasil, jadi kegagalan (jaringan putus, balasan bukan JSON) tidak
+      // meninggalkan tombol macet di "Sedang keluar…".
+      const hasil = await signOut({ redirect: false, redirectTo: "/login" });
+      if (!hasil) throw new Error("Respons keluar kosong.");
+      router.replace("/login");
+      router.refresh();
     } catch {
-      setPesan("Logout gagal. Coba lagi.");
+      setGalatKeluar("Logout gagal. Periksa koneksi, lalu coba lagi.");
       setKeluar(false);
     }
   }
@@ -150,6 +170,9 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
               </div>
             ))}
           </dl>
+          {data?.nutrition_target && (
+            <p className="text-xs">Perkiraan kebutuhan energi: {formatAngka.format(data.nutrition_target.kalori_target)} kkal per hari (angka pendukung).</p>
+          )}
           {data && !data.nutrition_target && <p className="pb-2 text-xs">Lengkapi data tubuh untuk menghitung target harian.</p>}
         </section>
 
@@ -167,9 +190,6 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
           {jadwal === null ? (
             !galatJadwal && <p role="status" className="text-sm">Memuat jadwal…</p>
           ) : jadwal.length === 0 ? (
-          {data?.nutrition_target && (
-            <p className="text-xs">Perkiraan kebutuhan energi: {formatAngka.format(data.nutrition_target.kalori_target)} kkal per hari (angka pendukung).</p>
-          )}
             <p className="text-sm">Belum ada jadwal</p>
           ) : (
             <ul className="grid gap-2">
@@ -247,6 +267,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
       </div>
 
       {pesan && <p role="status" className="mt-3 text-sm">{pesan}</p>}
+      {galatKeluar && <p role="alert" className="mt-3 text-sm">{galatKeluar}</p>}
       <Button type="button" disabled={keluar} onClick={() => void logout()} className={`${fokus} mt-4 h-[46px]! rounded-2xl! bg-orange! font-bold hover:brightness-95 disabled:opacity-60`}>
         {keluar ? "Sedang keluar…" : "Logout"}
       </Button>
