@@ -1,56 +1,42 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import AuthHeader from "@/components/auth/authheader";
 import AuthFooter from "@/components/auth/authfooter";
 import CredentialsForm from "@/components/auth/credentials-form";
-import GoogleButton from "@/components/auth/googlebutton";
+import { auth } from "@/lib/auth";
+import { pathRedirectAman } from "@/lib/safe-redirect";
 
-import Divider from "@/components/ui/divider";
-import Input from "@/components/ui/input";
+export const metadata: Metadata = { title: "Masuk | Kobi" };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[]; daftar?: string | string[] }>;
+}) {
+  const { callbackUrl, daftar } = await searchParams;
+
+  if ((await auth())?.user) redirect(pathRedirectAman(callbackUrl));
+
   return (
     <main className="flex-1 bg-yellow">
       <AuthHeader />
 
       <section className="mx-auto max-w-sm px-6 py-8">
         <h2 className="relative -top-4 mb-2 text-center text-4xl font-bold text-green">
-          Login
+          Masuk
         </h2>
 
-        <CredentialsForm mode="login">
-          <Input
-            type="email"
-            name="email"
-            aria-label="Email"
-            placeholder="Email"
-            autoComplete="username"
-            required
-          />
+        {daftar === "berhasil" && (
+          <p
+            role="status"
+            className="mb-3 rounded-xl bg-cream px-3 py-2 text-sm font-medium text-green"
+          >
+            Akun berhasil dibuat. Silakan masuk dengan email dan password tadi.
+          </p>
+        )}
 
-          <Input
-            type="password"
-            name="password"
-            aria-label="Password"
-            placeholder="Password"
-            autoComplete="current-password"
-            required
-          />
-
-          <div className="flex justify-end">
-            <Link
-              href="/forgot-password"
-              className="text-sm text-green hover:underline"
-            >
-              forgot password?
-            </Link>
-          </div>
-
-        </CredentialsForm>
-
-        <Divider />
-
-        <GoogleButton mode="login" />
+        <CredentialsForm mode="login" callbackUrl={pathRedirectAman(callbackUrl)} />
 
         <AuthFooter mode="login" />
       </section>

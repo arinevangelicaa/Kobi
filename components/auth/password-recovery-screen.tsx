@@ -16,20 +16,19 @@ export default function PasswordRecoveryScreen({
       <AuthHeader />
 
       <section
-        lang="en"
         aria-labelledby="recovery-title"
         className={clsx("mx-auto w-full max-w-[354px] px-6 pb-4", reset ? "pt-1" : "pt-[18px]")}
       >
         <div className="text-center">
           <h2 id="recovery-title" className="text-2xl leading-9 font-bold">
-            {reset ? "Reset password" : "Forgot password?"}
+            {reset ? "Atur ulang password" : "Lupa password?"}
           </h2>
           <p className="mt-2 text-xs leading-[18px]">
-            {reset ? "Create a new password to keep your KOBI account secure." : (
+            {reset ? "Buat password baru supaya akun KOBI kamu tetap aman." : (
               <>
-                Enter your registered email address.
+                Masukkan email yang terdaftar.
                 <br />
-                We’ll send you a link to reset your password.
+                Kami akan mengirim tautan untuk mengatur ulang password.
               </>
             )}
           </p>
@@ -44,7 +43,7 @@ export default function PasswordRecoveryScreen({
             reset ? "mt-2.5 min-h-8" : "mt-5 min-h-11",
           )}
         >
-          Back to login
+          Kembali ke login
         </Link>
       </section>
     </main>
