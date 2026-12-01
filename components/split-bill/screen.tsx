@@ -41,6 +41,6 @@ export const field = "min-h-11 w-full min-w-0 rounded-xl border border-green/40 
 export function Note({ children }: { children: ReactNode }) {
   return <aside className={`${card} bg-cream!`}>
     <h2 className="text-sm font-bold">Catatan</h2>
-    <p className="text-[11px]/[15px] text-[#52725c]">{children}</p>
+    <p className="text-xs/4 text-[#46665a]">{children}</p>
   </aside>;
 }

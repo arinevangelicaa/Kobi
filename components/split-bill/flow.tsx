@@ -157,7 +157,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
             { mode: "gallery", label: "Dari galeri", detail: "Pilih foto struk yang sudah tersimpan." }] as const).map(({ mode, label, detail }) =>
             <label key={mode} className={`relative cursor-pointer rounded-[20px] p-3 ${photoMode === mode ? "bg-green text-bone" : "bg-cream"} focus-within:outline-2`}>
               <span className="block text-sm font-semibold">{label}</span>
-              <span className="mt-1 block text-[11px]/[15px]">{detail}</span>
+              <span className="mt-1 block text-xs/4">{detail}</span>
               <input type="file" accept="image/*" capture={mode === "camera" ? "environment" : undefined}
                 aria-label={label} className="sr-only" onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
@@ -260,7 +260,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold [overflow-wrap:anywhere]">{person.name}{index === 0 && person.name !== "Kamu" ? " (kamu)" : ""}</p>
-            <p className="text-xxs text-[#52725c]">{rupiah(person.amount)} + pajak {rupiah(person.tax)}</p>
+            <p className="text-xs text-[#46665a]">{rupiah(person.amount)} + pajak {rupiah(person.tax)}</p>
           </div>
           <strong className="text-xs">{rupiah(person.total)}</strong>
         </li>)}
@@ -271,7 +271,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     {feedback && <p role="status" className="text-xs">{feedback}</p>}
     {confirmSent && <section className={card} aria-label="Konfirmasi pengiriman">
       <p className="text-xs">Sudah mengirim ringkasan ke kontak tujuan?</p>
-      <p className="text-xxs">Setelah menjawab, kamu akan kembali ke awal Split Bill.</p>
+      <p className="text-xs">Setelah menjawab, kamu akan kembali ke awal Split Bill.</p>
       <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
         <button type="button" className={linkAction} onClick={() => {
           updateDraft({ ...emptyDraft, feedback: "Tagihan belum dicatat ke riwayat." });

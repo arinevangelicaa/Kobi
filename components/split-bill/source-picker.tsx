@@ -52,7 +52,7 @@ export default function SourcePicker({ source, feedback, onSelect, onContinue }:
               />
               <span className="flex h-full flex-col gap-1.5 rounded-[20px] bg-cream p-3 peer-checked:bg-green peer-checked:text-bone peer-checked:[&_small]:text-cream peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-green">
                 <span className="text-sm/5 font-semibold">{label}</span>
-                <small className="text-[11px]/[15px] text-[#52725c]">
+                <small className="text-xs/4 text-[#46665a]">
                   {description}
                 </small>
               </span>
