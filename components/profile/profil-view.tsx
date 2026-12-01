@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import ProfilEditor, { type ModeEditor } from "@/components/profile/profil-editor";
 import Button from "@/components/ui/button";
-import { muatProfil, type DataProfil } from "@/lib/profile-client";
+import { hapusJadwal, muatJadwal, muatProfil, NAMA_HARI, type DataProfil, type Jadwal } from "@/lib/profile-client";
 import type { StatistikProfil } from "@/lib/services/profile-stats";
 
 const card = "rounded-3xl bg-white p-4 ring-1 ring-green/50 ring-inset";
@@ -29,6 +29,10 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
   const [pesan, setPesan] = useState("");
   const [mode, setMode] = useState<ModeEditor | null>(null);
   const [keluar, setKeluar] = useState(false);
+  const [jadwal, setJadwal] = useState<Jadwal[] | null>(null);
+  const [galatJadwal, setGalatJadwal] = useState("");
+  const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
+  const [menghapus, setMenghapus] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +43,40 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
     });
     return () => controller.abort();
   }, [percobaan]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    muatJadwal(controller.signal).then((hasil) => setJadwal(hasil.schedules)).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setGalatJadwal(error instanceof Error ? error.message : "Jadwal gagal dimuat.");
+      }
+    });
+    return () => controller.abort();
+  }, []);
+
+  async function muatUlangJadwal() {
+    try {
+      setJadwal((await muatJadwal()).schedules);
+      setGalatJadwal("");
+    } catch (error) {
+      setGalatJadwal(error instanceof Error ? error.message : "Jadwal gagal dimuat.");
+    }
+  }
+
+  async function hapus(id: string) {
+    setMenghapus(id);
+    setGalatJadwal("");
+    try {
+      await hapusJadwal(id);
+      setKonfirmasiHapus(null);
+      setPesan("Jadwal berhasil dihapus.");
+      await muatUlangJadwal();
+    } catch (error) {
+      setGalatJadwal(error instanceof Error ? error.message : "Jadwal gagal dihapus.");
+    } finally {
+      setMenghapus(null);
+    }
+  }
 
   async function logout() {
     setKeluar(true);
@@ -124,6 +162,65 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
           >
             <Image src="/assets/profil/calendar.svg" alt="" width={32} height={32} />
           </button>
+          {galatJadwal && <p role="alert" className="text-sm">{galatJadwal}</p>}
+          {jadwal === null ? (
+            !galatJadwal && <p role="status" className="text-sm">Memuat jadwal…</p>
+          ) : jadwal.length === 0 ? (
+            <p className="text-sm">Belum ada jadwal</p>
+          ) : (
+            <ul className="grid gap-2">
+              {jadwal.map((kelas) => {
+                const hari = NAMA_HARI[kelas.hari - 1] ?? `Hari ${kelas.hari}`;
+                const sedangHapus = menghapus === kelas.id;
+                return (
+                  <li key={kelas.id} className="grid gap-2 rounded-2xl bg-green-light px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 [overflow-wrap:anywhere]">
+                        <p className="font-semibold">{kelas.mata_kuliah}</p>
+                        <p className="text-xs">
+                          {hari}, {kelas.jam_mulai ?? "--:--"}–{kelas.jam_selesai ?? "--:--"}
+                          {kelas.lokasi_ruang ? ` · ${kelas.lokasi_ruang}` : ""}
+                        </p>
+                      </div>
+                      {konfirmasiHapus !== kelas.id && (
+                        <button
+                          type="button"
+                          aria-label={`Hapus jadwal ${kelas.mata_kuliah}, ${hari}`}
+                          disabled={menghapus !== null}
+                          onClick={() => setKonfirmasiHapus(kelas.id)}
+                          className={`${fokus} shrink-0 text-sm font-semibold text-orange underline disabled:cursor-default disabled:opacity-60`}
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    {konfirmasiHapus === kelas.id && (
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <span>Hapus jadwal ini?</span>
+                        <button
+                          type="button"
+                          aria-label={`Ya, hapus jadwal ${kelas.mata_kuliah}, ${hari}`}
+                          disabled={menghapus !== null}
+                          onClick={() => void hapus(kelas.id)}
+                          className={`${fokus} font-semibold text-orange underline disabled:cursor-default disabled:opacity-60`}
+                        >
+                          {sedangHapus ? "Menghapus…" : "Ya, hapus"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={menghapus !== null}
+                          onClick={() => setKonfirmasiHapus(null)}
+                          className={`${fokus} underline disabled:cursor-default disabled:opacity-60`}
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <section aria-labelledby="statistik-profil" className={`${card} grid gap-2`}>
@@ -152,6 +249,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
       {mode && <ProfilEditor mode={mode} pengguna={data?.user} onClose={() => setMode(null)} onSaved={(hasil) => {
         if (hasil) setData(hasil);
         setPesan(mode === "jadwal" ? "Jadwal berhasil ditambahkan." : "Perubahan berhasil disimpan.");
+        if (mode === "jadwal") void muatUlangJadwal();
         setMode(null);
       }} />}
     </>
