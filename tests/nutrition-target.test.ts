@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hitungTargetGizi, hitungUsia } from "@/lib/services/nutrition-target";
+import { apakahTargetPerkiraan, hitungTargetGizi, hitungUsia } from "@/lib/services/nutrition-target";
 
 describe("hitungUsia", () => {
   it("menghitung usia dengan benar berdasarkan tanggal lahir", () => {
@@ -47,5 +47,26 @@ describe("hitungTargetGizi", () => {
     const target = hitungTargetGizi({});
     expect(target.kalori_target).toBeGreaterThan(1700);
     expect(target.protein_target_g).toBeGreaterThan(50);
+  });
+});
+
+describe("apakahTargetPerkiraan", () => {
+  const lengkap = {
+    tanggal_lahir: "2005-01-01",
+    jenis_kelamin: "P",
+    berat_badan_kg: 50,
+    tinggi_badan_cm: 158,
+  };
+
+  it("false bila keempat data tubuh terisi", () => {
+    expect(apakahTargetPerkiraan(lengkap)).toBe(false);
+  });
+
+  it("true bila ada satu saja yang kosong atau tidak positif", () => {
+    expect(apakahTargetPerkiraan({})).toBe(true);
+    expect(apakahTargetPerkiraan({ ...lengkap, tanggal_lahir: null })).toBe(true);
+    expect(apakahTargetPerkiraan({ ...lengkap, jenis_kelamin: null })).toBe(true);
+    expect(apakahTargetPerkiraan({ ...lengkap, berat_badan_kg: null })).toBe(true);
+    expect(apakahTargetPerkiraan({ ...lengkap, tinggi_badan_cm: 0 })).toBe(true);
   });
 });

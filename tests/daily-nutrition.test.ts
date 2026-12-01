@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { dapatkanGiziHarian, type DbGizi } from "@/lib/services/daily-nutrition";
+import { hitungTargetGizi } from "@/lib/services/nutrition-target";
 
 // Decimal Prisma dibaca lewat Number(), jadi number biasa cukup sebagai tiruan.
 function targetRow(overrides: Record<string, unknown> = {}) {
@@ -29,7 +30,21 @@ function estimasiRow(protein: number, kalori = 500) {
   };
 }
 
-function buatDb(opsi: { target?: unknown; targetLama?: unknown; meals?: unknown[] }) {
+const profilLengkap = {
+  tanggal_lahir: new Date("2004-05-01T00:00:00.000Z"),
+  jenis_kelamin: "P",
+  berat_badan_kg: 52,
+  tinggi_badan_cm: 158,
+};
+
+function buatDb(opsi: {
+  target?: unknown;
+  targetLama?: unknown;
+  meals?: unknown[];
+  /** undefined = profil lengkap; null = pengguna tidak ada. */
+  profil?: unknown;
+  gagalSimpan?: boolean;
+}) {
   const findFirst = vi
     .fn()
     // Panggilan pertama: target yang berlaku pada hari itu.
@@ -37,11 +52,17 @@ function buatDb(opsi: { target?: unknown; targetLama?: unknown; meals?: unknown[
     // Panggilan kedua (hanya bila pertama kosong): target tertua.
     .mockResolvedValueOnce(opsi.targetLama ?? null);
   const findMany = vi.fn().mockResolvedValue(opsi.meals ?? []);
+  const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+    if (opsi.gagalSimpan) throw new Error("db mati");
+    return { id: "t-baru", ...data };
+  });
+  const findUnique = vi.fn().mockResolvedValue(opsi.profil === undefined ? profilLengkap : opsi.profil);
   const db = {
-    nutritionTarget: { findFirst },
+    nutritionTarget: { findFirst, create },
     mealLog: { findMany },
+    user: { findUnique },
   } as unknown as DbGizi;
-  return { db, findFirst, findMany };
+  return { db, findFirst, findMany, create, findUnique };
 }
 
 describe("dapatkanGiziHarian", () => {
@@ -114,12 +135,71 @@ describe("dapatkanGiziHarian", () => {
     expect(gizi.target?.protein_g).toBe(55);
   });
 
-  it("tanpa target sama sekali: target null dan kesenjangan kosong, asupan tetap dihitung", async () => {
-    const { db } = buatDb({ target: null, targetLama: null, meals: [mealRow(estimasiRow(20))] });
+  it("target yang sudah ada tidak dibuat ulang; profil lengkap bukan perkiraan", async () => {
+    const { db, create } = buatDb({ target: targetRow() });
 
     const gizi = await dapatkanGiziHarian("u1", "2026-11-21", db);
 
+    expect(create).not.toHaveBeenCalled();
+    expect(gizi.target_perkiraan).toBe(false);
+  });
+
+  it("tanpa target sama sekali: dihitung dari profil, disimpan, dan dipakai untuk kesenjangan", async () => {
+    const { db, create } = buatDb({ target: null, targetLama: null, meals: [mealRow(estimasiRow(20))] });
+
+    const gizi = await dapatkanGiziHarian("u1", "2026-11-21", db);
+
+    const harapan = hitungTargetGizi({ ...profilLengkap, berat_badan_kg: 52 });
+    expect(create).toHaveBeenCalledTimes(1);
+    const data = create.mock.calls[0]?.[0].data;
+    expect(data).toMatchObject({ user_id: "u1", kalori_target: harapan.kalori_target });
+    expect((data.berlaku_sejak as Date).getUTCHours()).toBe(0);
+    expect(gizi.target?.protein_g).toBe(harapan.protein_target_g);
+    expect(gizi.target?.zat_besi_mg).toBe(18);
+    expect(gizi.target_perkiraan).toBe(false);
+    expect(gizi.asupan.protein_g).toBe(20);
+    expect(gizi.kesenjangan.find((g) => g.zat === "protein_g")?.kurang).toBe(harapan.protein_target_g - 20);
+  });
+
+  it("profil kosong: target memakai nilai bawaan dan ditandai perkiraan", async () => {
+    const { db } = buatDb({
+      target: null,
+      targetLama: null,
+      profil: { tanggal_lahir: null, jenis_kelamin: null, berat_badan_kg: null, tinggi_badan_cm: null },
+    });
+
+    const gizi = await dapatkanGiziHarian("u1", "2026-11-21", db);
+
+    expect(gizi.target?.kalori).toBe(hitungTargetGizi({}).kalori_target);
+    expect(gizi.target_perkiraan).toBe(true);
+  });
+
+  it("profil sebagian terisi (berat saja): tetap perkiraan", async () => {
+    const { db } = buatDb({
+      target: targetRow(),
+      profil: { tanggal_lahir: null, jenis_kelamin: null, berat_badan_kg: 70, tinggi_badan_cm: null },
+    });
+
+    expect((await dapatkanGiziHarian("u1", "2026-11-21", db)).target_perkiraan).toBe(true);
+  });
+
+  it("gagal menyimpan target awal: hasil hitungan tetap dipakai, tidak melempar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db } = buatDb({ target: null, targetLama: null, gagalSimpan: true });
+
+    const gizi = await dapatkanGiziHarian("u1", "2026-11-21", db);
+
+    expect(gizi.target).not.toBeNull();
+  });
+
+  it("pengguna tidak ditemukan: target null dan kesenjangan kosong, asupan tetap dihitung", async () => {
+    const { db, create } = buatDb({ target: null, targetLama: null, profil: null, meals: [mealRow(estimasiRow(20))] });
+
+    const gizi = await dapatkanGiziHarian("u1", "2026-11-21", db);
+
+    expect(create).not.toHaveBeenCalled();
     expect(gizi.target).toBeNull();
+    expect(gizi.target_perkiraan).toBe(false);
     expect(gizi.kesenjangan).toEqual([]);
     expect(gizi.asupan.protein_g).toBe(20);
   });

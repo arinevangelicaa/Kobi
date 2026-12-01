@@ -11,6 +11,7 @@ import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { rentangHariWIB } from "@/lib/time-wib";
 import { apakahKeyakinanRendah } from "@/lib/services/meal";
+import { apakahTargetPerkiraan, hitungTargetGizi, type ProfilFisik } from "@/lib/services/nutrition-target";
 import {
   hitungKesenjangan,
   jumlahkanAsupan,
@@ -20,13 +21,19 @@ import {
   type TargetHarian,
 } from "@/lib/services/nutrition-gap";
 
-export type DbGizi = Pick<PrismaClient, "nutritionTarget" | "mealLog">;
+export type DbGizi = Pick<PrismaClient, "nutritionTarget" | "mealLog" | "user">;
 
 export interface GiziHarian {
   /** Hari kalender WIB, YYYY-MM-DD. */
   tanggal: string;
-  /** Null bila pengguna belum punya baris nutrition_targets. */
+  /** Null hanya bila pengguna tidak ditemukan; target dibuat saat pertama dibutuhkan. */
   target: TargetHarian | null;
+  /**
+   * True bila data tubuh pengguna belum lengkap sehingga target memakai nilai
+   * bawaan (usia 20, laki-laki, 60 kg, 165 cm). Antarmuka sebaiknya
+   * menyebutnya perkiraan.
+   */
+  target_perkiraan: boolean;
   asupan: AsupanHarian;
   /** Kosong bila `target` null. Diurutkan dari yang paling kurang. */
   kesenjangan: Kesenjangan[];
@@ -44,6 +51,11 @@ export interface GiziHarian {
  * akhir yang tidak melewati hari itu), supaya kesenjangan masa lalu tetap
  * dihitung dengan target saat itu (docs bagian 8.1 langkah 5). Bila semua target
  * dibuat setelah hari itu, target tertua dipakai daripada tanpa target.
+ *
+ * Pengguna yang belum punya baris `nutrition_targets` sama sekali (belum pernah
+ * PATCH /api/profile dengan data tubuh) tidak dibiarkan tanpa target: target
+ * dihitung dari profilnya dan disimpan saat pertama dibutuhkan (docs bagian 10
+ * langkah 1).
  */
 export async function dapatkanGiziHarian(
   userId: string,
@@ -53,7 +65,7 @@ export async function dapatkanGiziHarian(
   const { tanggal, awal, akhir } = rentangHariWIB(acuan);
   const batasBerlaku = new Date(`${tanggal}T00:00:00.000Z`);
 
-  const [targetBerlaku, catatan] = await Promise.all([
+  const [targetBerlaku, catatan, profil] = await Promise.all([
     db.nutritionTarget.findFirst({
       where: { user_id: userId, berlaku_sejak: { lte: batasBerlaku } },
       orderBy: { berlaku_sejak: "desc" },
@@ -62,14 +74,31 @@ export async function dapatkanGiziHarian(
       where: { user_id: userId, waktu_makan: { gte: awal, lt: akhir } },
       include: { nutrition_estimate: true },
     }),
+    db.user.findUnique({
+      where: { id: userId },
+      select: {
+        tanggal_lahir: true,
+        jenis_kelamin: true,
+        berat_badan_kg: true,
+        tinggi_badan_cm: true,
+      },
+    }),
   ]);
+
+  const profilFisik = profil && {
+    tanggal_lahir: profil.tanggal_lahir,
+    jenis_kelamin: profil.jenis_kelamin,
+    berat_badan_kg: profil.berat_badan_kg === null ? null : Number(profil.berat_badan_kg),
+    tinggi_badan_cm: profil.tinggi_badan_cm === null ? null : Number(profil.tinggi_badan_cm),
+  };
 
   const targetDb =
     targetBerlaku ??
     (await db.nutritionTarget.findFirst({
       where: { user_id: userId },
       orderBy: { berlaku_sejak: "asc" },
-    }));
+    })) ??
+    (profilFisik ? await buatTargetAwal(userId, profilFisik, db) : null);
 
   const estimasi: EstimasiGizi[] = [];
   let jumlahKeyakinanRendah = 0;
@@ -102,10 +131,36 @@ export async function dapatkanGiziHarian(
   return {
     tanggal,
     target,
+    target_perkiraan: target !== null && profilFisik !== null && apakahTargetPerkiraan(profilFisik),
     asupan,
     kesenjangan: target ? hitungKesenjangan(target, asupan) : [],
     jumlah_catatan: catatan.length,
     jumlah_tanpa_estimasi: catatan.length - estimasi.length,
     jumlah_keyakinan_rendah: jumlahKeyakinanRendah,
   };
+}
+
+/**
+ * Menghitung target dari profil dan menyimpannya sebagai baris pertama
+ * `nutrition_targets`. Bila penyimpanan gagal, hasil hitungan tetap dipakai
+ * untuk permintaan ini supaya ringkasan harian tidak ikut gagal.
+ */
+async function buatTargetAwal(userId: string, profil: ProfilFisik, db: DbGizi) {
+  const hasil = hitungTargetGizi(profil);
+  const hariIni = new Date();
+  hariIni.setUTCHours(0, 0, 0, 0);
+  try {
+    return await db.nutritionTarget.create({
+      data: { user_id: userId, ...hasil, berlaku_sejak: hariIni },
+    });
+  } catch (error) {
+    console.error("Gagal menyimpan target gizi awal", error);
+    return {
+      kalori_target: hasil.kalori_target,
+      protein_target_g: hasil.protein_target_g,
+      karbohidrat_target_g: hasil.karbohidrat_target_g,
+      lemak_target_g: hasil.lemak_target_g,
+      zat_besi_target_mg: hasil.zat_besi_target_mg,
+    };
+  }
 }

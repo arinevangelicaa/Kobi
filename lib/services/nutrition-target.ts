@@ -40,6 +40,21 @@ export function hitungUsia(tanggalLahir?: Date | string | null, tanggalAcuan = n
 }
 
 /**
+ * True bila ada data tubuh yang kosong sehingga `hitungTargetGizi` memakai nilai
+ * bawaan (usia 20 tahun, laki-laki, 60 kg, 165 cm). Target seperti itu hanya
+ * perkiraan kasar dan antarmuka perlu mengatakannya.
+ */
+export function apakahTargetPerkiraan(profil: ProfilFisik): boolean {
+  const positif = (nilai?: number | null) => typeof nilai === "number" && nilai > 0;
+  return !(
+    profil.tanggal_lahir &&
+    profil.jenis_kelamin &&
+    positif(profil.berat_badan_kg) &&
+    positif(profil.tinggi_badan_cm)
+  );
+}
+
+/**
  * Menghitung estimasi target nutrisi harian berdasarkan profil fisik.
  */
 export function hitungTargetGizi(profil: ProfilFisik, tanggalAcuan = new Date()): TargetGiziHasil {
