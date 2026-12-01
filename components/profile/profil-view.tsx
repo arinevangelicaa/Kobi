@@ -24,21 +24,33 @@ const statistikTiles = [
   { key: "total", label: "total pencatatan", icon: "meal", size: 24 },
 ] as const;
 
-export default function ProfilView({ statistik }: { statistik: StatistikProfil | null }) {
+export default function ProfilView({
+  statistik,
+  profilAwal = null,
+  jadwalAwal = null,
+}: {
+  statistik: StatistikProfil | null;
+  /** Profil yang sudah dimuat di server; null bila gagal, lalu klien memuat sendiri. */
+  profilAwal?: DataProfil | null;
+  jadwalAwal?: Jadwal[] | null;
+}) {
   const router = useRouter();
-  const [data, setData] = useState<DataProfil | null>(null);
+  const [data, setData] = useState<DataProfil | null>(profilAwal);
   const [percobaan, setPercobaan] = useState(0);
   const [galat, setGalat] = useState("");
   const [pesan, setPesan] = useState("");
   const [mode, setMode] = useState<ModeEditor | null>(null);
   const [keluar, setKeluar] = useState(false);
   const [galatKeluar, setGalatKeluar] = useState("");
-  const [jadwal, setJadwal] = useState<Jadwal[] | null>(null);
+  const [jadwal, setJadwal] = useState<Jadwal[] | null>(jadwalAwal);
   const [galatJadwal, setGalatJadwal] = useState("");
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
   const [menghapus, setMenghapus] = useState<string | null>(null);
 
   useEffect(() => {
+    // Data dari server sudah ada: tidak perlu fetch ulang saat mount.
+    // Tombol "Coba lagi" menaikkan `percobaan` dan tetap memuat dari API.
+    if (percobaan === 0 && profilAwal) return;
     const controller = new AbortController();
     muatProfil(controller.signal).then(setData).catch((error: unknown) => {
       if (!controller.signal.aborted) {
@@ -46,7 +58,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
       }
     });
     return () => controller.abort();
-  }, [percobaan]);
+  }, [percobaan, profilAwal]);
 
   useEffect(() => {
     // Kembali lewat tombol "back" bisa memulihkan halaman dari bfcache dengan
@@ -59,6 +71,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
   }, []);
 
   useEffect(() => {
+    if (jadwalAwal) return;
     const controller = new AbortController();
     muatJadwal(controller.signal).then((hasil) => setJadwal(hasil.schedules)).catch((error: unknown) => {
       if (!controller.signal.aborted) {
@@ -66,7 +79,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
       }
     });
     return () => controller.abort();
-  }, []);
+  }, [jadwalAwal]);
 
   async function muatUlangJadwal() {
     try {
@@ -144,7 +157,7 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
               <p role="alert">{galat}</p>
               <button type="button" className={`${fokus} mt-1 underline`} onClick={() => { setGalat(""); setPercobaan((n) => n + 1); }}>Coba lagi</button>
             </div>
-          ) : <p role="status" className="min-h-[51px] text-sm">Memuat profil…</p>}
+          ) : <p role="status" className="min-h-[51px] animate-pulse text-sm">Memuat profil…</p>}
         </section>
 
         <section aria-labelledby="target-profil" className={`${card} grid gap-2.5 pb-1.5`}>
