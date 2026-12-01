@@ -288,6 +288,8 @@ export default function ProfilView({
         if (hasil) setData(hasil);
         setPesan(mode === "jadwal" ? "Jadwal berhasil ditambahkan." : "Perubahan berhasil disimpan.");
         if (mode === "jadwal") void muatUlangJadwal();
+        // Nama di sesi sudah disegarkan server; muat ulang agar sapaan di halaman lain ikut berubah.
+        if (mode === "profil") router.refresh();
         setMode(null);
       }} />}
     </>

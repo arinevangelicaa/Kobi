@@ -3,8 +3,9 @@ import Credentials from "next-auth/providers/credentials";
 
 import { authConfig } from "@/lib/auth.config";
 import { autentikasiKredensial } from "@/lib/services/login";
+import { segarkanNamaToken } from "@/lib/services/session-token";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
@@ -17,8 +18,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) token.id = user.id;
+      // Dipicu `unstable_update` setelah profil diubah: ambil nama terbaru.
+      if (trigger === "update") return segarkanNamaToken(token);
       return token;
     },
     async session({ session, token }) {

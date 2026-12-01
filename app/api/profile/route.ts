@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { denganPenangananGalat, errorResponse } from "@/lib/api";
-import { auth } from "@/lib/auth";
+import { auth, unstable_update } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { hitungTargetGizi } from "@/lib/services/nutrition-target";
 import { bentukTargetGizi, dapatkanProfil } from "@/lib/services/profile";
@@ -78,6 +78,16 @@ async function handlePatch(request: Request) {
       preferensi_anggaran: true,
     },
   });
+
+  if (data.nama !== undefined) {
+    // Segarkan `name` di JWT supaya sapaan di Beranda langsung memakai nama baru.
+    // Gagal di sini tidak boleh menggagalkan PATCH: perubahan sudah tersimpan.
+    try {
+      await unstable_update({ user: { name: updatedUser.nama } });
+    } catch (error) {
+      console.error("Gagal menyegarkan sesi setelah mengubah nama", error);
+    }
+  }
 
   let newNutritionTarget = null;
 
