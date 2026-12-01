@@ -351,8 +351,8 @@ export default function RecommendationScreen() {
             </ol>
             {adaGarisLurus && (
               <p className="text-xs leading-4 text-green/75">
-                Jarak dihitung garis lurus dari titik lokasimu, bukan lewat jalan, jadi perjalanan sebenarnya bisa lebih
-                jauh.
+                Jarak dihitung garis lurus dari titik yang kamu pilih (lokasimu atau pusat kampus), bukan lewat jalan, jadi
+                perjalanan sebenarnya bisa lebih jauh.
               </p>
             )}
           </>

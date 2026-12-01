@@ -43,9 +43,21 @@ export function ambilLokasi(
     );
   }
   return new Promise((resolve, reject) => {
+    // Pengaman: bila peramban tidak pernah memanggil callback (dialog izin
+    // dibiarkan terbuka), layar tidak boleh terkunci selamanya.
+    const pengaman = setTimeout(
+      () => reject(new GalatLokasi("HABIS_WAKTU", "Lokasimu terlalu lama dibaca. Coba lagi, atau pakai titik pusat kampus.")),
+      15_000,
+    );
     geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
-      (galat) => reject(galatDariGeolocation(galat.code)),
+      ({ coords }) => {
+        clearTimeout(pengaman);
+        resolve({ latitude: coords.latitude, longitude: coords.longitude });
+      },
+      (galat) => {
+        clearTimeout(pengaman);
+        reject(galatDariGeolocation(galat.code));
+      },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
     );
   });
