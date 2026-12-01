@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -19,43 +19,65 @@ export default function CredentialsForm({
 }) {
   const daftar = mode === "signup";
   const router = useRouter();
-  const [pesan, submit, pending] = useActionState(
-    async (_: string | null, data: FormData) => {
-      const email = String(data.get("email") ?? "");
-      const password = String(data.get("password") ?? "");
+  const [pesan, setPesan] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-      try {
-        if (daftar) {
-          const hasil = await fetch("/api/auth/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password, nama: data.get("nama") }),
-          });
+  // Sengaja onSubmit + preventDefault, bukan `<form action>`: React 19
+  // mengosongkan field setelah action selesai, sehingga input hilang saat
+  // password salah atau email sudah terdaftar.
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
 
-          if (!hasil.ok) {
-            const isi = await hasil.json().catch(() => null);
-            return isi?.error?.message ?? "Pendaftaran gagal. Coba lagi.";
-          }
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") ?? "");
+    const password = String(data.get("password") ?? "");
 
-          router.replace("/login");
-          return null;
+    // Setelah sukses tombol tetap nonaktif sampai halaman berpindah.
+    let berpindah = false;
+    setPending(true);
+    setPesan(null);
+
+    try {
+      if (daftar) {
+        const hasil = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, nama: data.get("nama") }),
+        });
+
+        if (!hasil.ok) {
+          const isi = await hasil.json().catch(() => null);
+          setPesan(isi?.error?.message ?? "Pendaftaran gagal. Coba lagi.");
+          return;
         }
 
-        const hasil = await signIn("credentials", { email, password, redirect: false });
-        if (hasil?.error === "CredentialsSignin") return "Email atau password salah.";
-        if (!hasil?.ok || hasil.error) return "Login gagal. Coba lagi.";
-
-        router.replace(pathRedirectAman(callbackUrl));
-        return null;
-      } catch {
-        return "Layanan autentikasi tidak bisa dihubungi. Coba lagi.";
+        berpindah = true;
+        router.replace("/login");
+        return;
       }
-    },
-    null,
-  );
+
+      const hasil = await signIn("credentials", { email, password, redirect: false });
+      if (hasil?.error === "CredentialsSignin") {
+        setPesan("Email atau password salah.");
+        return;
+      }
+      if (!hasil?.ok || hasil.error) {
+        setPesan("Login gagal. Coba lagi.");
+        return;
+      }
+
+      berpindah = true;
+      router.replace(pathRedirectAman(callbackUrl));
+    } catch {
+      setPesan("Layanan autentikasi tidak bisa dihubungi. Coba lagi.");
+    } finally {
+      if (!berpindah) setPending(false);
+    }
+  }
 
   return (
-    <form action={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-3">
       {children}
       {pesan && <p role="alert" className="text-sm font-medium">{pesan}</p>}
       <Button type="submit" disabled={pending}>
