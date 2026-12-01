@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { denganPenangananGalat, errorResponse } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { dateKeJamStr, jamStrKeDate } from "@/lib/db-time";
+import { jamStrKeDate } from "@/lib/db-time";
+import { dapatkanJadwal } from "@/lib/services/profile";
 import { scheduleCreateSchema } from "@/lib/validation/schedule";
 
 async function handleGet() {
@@ -14,21 +15,7 @@ async function handleGet() {
     return errorResponse(401, "UNAUTHORIZED", "Anda harus login untuk melihat jadwal kuliah.");
   }
 
-  const schedules = await prisma.classSchedule.findMany({
-    where: { user_id: userId },
-    orderBy: [{ hari: "asc" }, { jam_mulai: "asc" }],
-  });
-
-  return NextResponse.json({
-    schedules: schedules.map((s) => ({
-      id: s.id,
-      mata_kuliah: s.mata_kuliah,
-      hari: s.hari,
-      jam_mulai: dateKeJamStr(s.jam_mulai),
-      jam_selesai: dateKeJamStr(s.jam_selesai),
-      lokasi_ruang: s.lokasi_ruang,
-    })),
-  });
+  return NextResponse.json({ schedules: await dapatkanJadwal(userId) });
 }
 
 async function handlePost(request: Request) {

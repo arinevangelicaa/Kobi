@@ -16,6 +16,8 @@ import { sesiUji } from "./sesi";
 
 vi.mock("@/lib/auth", () => ({
   auth: async () => (sesiUji.userId ? { user: { id: sesiUji.userId } } : null),
+  // Di luar konteks permintaan Next, `unstable_update` tidak punya cookie untuk ditulis.
+  unstable_update: async () => null,
 }));
 
 pastikanBasisDataUji(process.env.DATABASE_URL);

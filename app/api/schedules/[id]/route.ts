@@ -26,25 +26,15 @@ async function handleDelete(
     return errorResponse(404, "NOT_FOUND", "Jadwal kuliah tidak ditemukan.");
   }
 
-  const existingSchedule = await prisma.classSchedule.findUnique({
-    where: { id },
+  // Satu pernyataan dengan user_id di filter: jadwal milik orang lain dijawab
+  // 404 yang sama dengan "tidak ada", jadi keberadaan id tidak bocor.
+  const { count } = await prisma.classSchedule.deleteMany({
+    where: { id, user_id: userId },
   });
 
-  if (!existingSchedule) {
+  if (count === 0) {
     return errorResponse(404, "NOT_FOUND", "Jadwal kuliah tidak ditemukan.");
   }
-
-  if (existingSchedule.user_id !== userId) {
-    return errorResponse(
-      403,
-      "FORBIDDEN",
-      "Anda tidak memiliki izin untuk menghapus jadwal kuliah ini.",
-    );
-  }
-
-  await prisma.classSchedule.delete({
-    where: { id },
-  });
 
   return new NextResponse(null, { status: 204 });
 }

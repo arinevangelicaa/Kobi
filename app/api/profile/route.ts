@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { denganPenangananGalat, errorResponse } from "@/lib/api";
-import { auth } from "@/lib/auth";
+import { auth, unstable_update } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { hitungTargetGizi } from "@/lib/services/nutrition-target";
+import { bentukTargetGizi, dapatkanProfil } from "@/lib/services/profile";
 import { profileUpdateSchema } from "@/lib/validation/profile";
 
 async function handleGet() {
@@ -14,50 +15,13 @@ async function handleGet() {
     return errorResponse(401, "UNAUTHORIZED", "Anda harus login untuk mengakses profil.");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      nama: true,
-      tanggal_lahir: true,
-      jenis_kelamin: true,
-      berat_badan_kg: true,
-      tinggi_badan_cm: true,
-      preferensi_anggaran: true,
-      dibuat_pada: true,
-    },
-  });
+  const profil = await dapatkanProfil(userId);
 
-  if (!user) {
+  if (!profil) {
     return errorResponse(404, "NOT_FOUND", "Pengguna tidak ditemukan.");
   }
 
-  // Ambil target gizi terbaru
-  const activeTarget = await prisma.nutritionTarget.findFirst({
-    where: { user_id: userId },
-    orderBy: { berlaku_sejak: "desc" },
-  });
-
-  return NextResponse.json({
-    user: {
-      ...user,
-      tanggal_lahir: user.tanggal_lahir ? user.tanggal_lahir.toISOString().split("T")[0] : null,
-      berat_badan_kg: user.berat_badan_kg ? Number(user.berat_badan_kg) : null,
-      tinggi_badan_cm: user.tinggi_badan_cm ? Number(user.tinggi_badan_cm) : null,
-    },
-    nutrition_target: activeTarget
-      ? {
-          id: activeTarget.id,
-          kalori_target: activeTarget.kalori_target,
-          protein_target_g: Number(activeTarget.protein_target_g),
-          karbohidrat_target_g: Number(activeTarget.karbohidrat_target_g),
-          lemak_target_g: Number(activeTarget.lemak_target_g),
-          zat_besi_target_mg: Number(activeTarget.zat_besi_target_mg),
-          berlaku_sejak: activeTarget.berlaku_sejak.toISOString().split("T")[0],
-        }
-      : null,
-  });
+  return NextResponse.json(profil);
 }
 
 async function handlePatch(request: Request) {
@@ -115,6 +79,16 @@ async function handlePatch(request: Request) {
     },
   });
 
+  if (data.nama !== undefined) {
+    // Segarkan `name` di JWT supaya sapaan di Beranda langsung memakai nama baru.
+    // Gagal di sini tidak boleh menggagalkan PATCH: perubahan sudah tersimpan.
+    try {
+      await unstable_update({ user: { name: updatedUser.nama } });
+    } catch (error) {
+      console.error("Gagal menyegarkan sesi setelah mengubah nama", error);
+    }
+  }
+
   let newNutritionTarget = null;
 
   if (isPhysicalDataChanged) {
@@ -129,16 +103,30 @@ async function handlePatch(request: Request) {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
 
-    newNutritionTarget = await prisma.nutritionTarget.create({
-      data: {
-        user_id: userId,
-        kalori_target: targets.kalori_target,
-        protein_target_g: targets.protein_target_g,
-        karbohidrat_target_g: targets.karbohidrat_target_g,
-        lemak_target_g: targets.lemak_target_g,
-        zat_besi_target_mg: targets.zat_besi_target_mg,
-        berlaku_sejak: today,
-      },
+    const dataTarget = {
+      kalori_target: targets.kalori_target,
+      protein_target_g: targets.protein_target_g,
+      karbohidrat_target_g: targets.karbohidrat_target_g,
+      lemak_target_g: targets.lemak_target_g,
+      zat_besi_target_mg: targets.zat_besi_target_mg,
+    };
+
+    // Baris target hari ini (termasuk yang dibuat otomatis saat pertama dipakai)
+    // diganti, bukan ditumpuk: tanpa kolom pembeda, dua baris dengan
+    // `berlaku_sejak` sama akan membuat urutan "terbaru" tidak menentu.
+    newNutritionTarget = await prisma.$transaction(async (tx) => {
+      const diperbarui = await tx.nutritionTarget.updateMany({
+        where: { user_id: userId, berlaku_sejak: today },
+        data: dataTarget,
+      });
+      if (diperbarui.count > 0) {
+        return tx.nutritionTarget.findFirstOrThrow({
+          where: { user_id: userId, berlaku_sejak: today },
+        });
+      }
+      return tx.nutritionTarget.create({
+        data: { user_id: userId, ...dataTarget, berlaku_sejak: today },
+      });
     });
   } else {
     // Ambil target nutrisi aktif saat ini
@@ -158,17 +146,7 @@ async function handlePatch(request: Request) {
       berat_badan_kg: updatedUser.berat_badan_kg ? Number(updatedUser.berat_badan_kg) : null,
       tinggi_badan_cm: updatedUser.tinggi_badan_cm ? Number(updatedUser.tinggi_badan_cm) : null,
     },
-    nutrition_target: newNutritionTarget
-      ? {
-          id: newNutritionTarget.id,
-          kalori_target: newNutritionTarget.kalori_target,
-          protein_target_g: Number(newNutritionTarget.protein_target_g),
-          karbohidrat_target_g: Number(newNutritionTarget.karbohidrat_target_g),
-          lemak_target_g: Number(newNutritionTarget.lemak_target_g),
-          zat_besi_target_mg: Number(newNutritionTarget.zat_besi_target_mg),
-          berlaku_sejak: newNutritionTarget.berlaku_sejak.toISOString().split("T")[0],
-        }
-      : null,
+    nutrition_target: newNutritionTarget ? bentukTargetGizi(newNutritionTarget) : null,
   });
 }
 

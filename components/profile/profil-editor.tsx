@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 
 import Button from "@/components/ui/button";
 import Input from "@/components/ui/input";
-import { simpanProfil, tambahJadwal, type DataProfil, type ProfilUser } from "@/lib/profile-client";
+import { NAMA_HARI, simpanProfil, tambahJadwal, type DataProfil, type ProfilUser } from "@/lib/profile-client";
 import { profileUpdateSchema, type ProfileUpdateInput } from "@/lib/validation/profile";
 import { scheduleCreateSchema } from "@/lib/validation/schedule";
 
 export type ModeEditor = "profil" | "target" | "jadwal";
 
 const judul = { profil: "Ubah Profil", target: "Ubah Target Harian", jadwal: "Input Jadwal" };
-const hari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 const kelasSelect = "h-13 w-full rounded-[20px] border border-gray-300 bg-bone px-5";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -141,7 +140,7 @@ export default function ProfilEditor({
               <Field label="Hari">
                 <select name="hari" className={kelasSelect} defaultValue="" required>
                   <option value="" disabled>Pilih hari</option>
-                  {hari.map((nama, index) => <option key={nama} value={index + 1}>{nama}</option>)}
+                  {NAMA_HARI.map((nama, index) => <option key={nama} value={index + 1}>{nama}</option>)}
                 </select>
               </Field>
               <Field label="Jam mulai"><Input name="jam_mulai" type="time" required /></Field>
