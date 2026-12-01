@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { splitBill } from "@/lib/services/bill-split";
 import { historyKey, rupiah, type HistoryEntry } from "./history-data";
 import { card, field, Note, SplitScreen } from "./screen";
 import SourcePicker from "./source-picker";
@@ -42,16 +43,6 @@ function subscribeToDraft(listener: () => void) {
   return () => { draftListeners.delete(listener); };
 }
 
-function addProportionalTax<T extends { amount: number }>(portions: T[], subtotal: number, tax: number) {
-  let allocated = 0;
-  return portions.map((person) => {
-    const previousTax = subtotal ? Math.round(allocated * tax / subtotal) : 0;
-    allocated += person.amount;
-    const personTax = subtotal ? Math.round(allocated * tax / subtotal) - previousTax : 0;
-    return { ...person, tax: personTax, total: person.amount + personTax };
-  });
-}
-
 function BillTotal({ subtotal, tax, rate }: { subtotal: number; tax: number; rate: number }) {
   return <dl className="space-y-1 text-xs">
     <div className="flex justify-between gap-2"><dt>Subtotal pesanan</dt><dd>{rupiah(subtotal)}</dd></div>
@@ -82,18 +73,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
 
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
-  const subtotal = items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
-  const tax = Math.round(subtotal * rate / 100);
-  const portions = people.map((person, index) => {
-    const amount = items.reduce((sum, item) => {
-      const value = Number(item.price) * item.quantity;
-      if (item.owner === person.id) return sum + value;
-      if (item.owner !== "all") return sum;
-      return sum + Math.floor(value / people.length) + Number(index < value % people.length);
-    }, 0);
-    return { ...person, amount };
-  });
-  const shares = addProportionalTax(portions, subtotal, tax);
+  const { subtotal, tax, shares } = splitBill({ items, people, ratePercent: rate });
 
   function editItem(id: string, changes: Partial<Item>) {
     updateDraft({ items: readDraft().items.map((item) => item.id === id ? { ...item, ...changes } : item) });
