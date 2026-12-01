@@ -13,9 +13,10 @@ const card = "rounded-3xl bg-white p-4 ring-1 ring-green/50 ring-inset";
 const fokus = "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2";
 const formatAngka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const target = [
-  ["Protein", "protein_target_g"],
-  ["Karbohidrat", "karbohidrat_target_g"],
-  ["Lemak", "lemak_target_g"],
+  ["Protein", "protein_target_g", "g"],
+  ["Karbohidrat", "karbohidrat_target_g", "g"],
+  ["Lemak", "lemak_target_g", "g"],
+  ["Zat besi", "zat_besi_target_mg", "mg"],
 ] as const;
 const statistikTiles = [
   { key: "beruntun", label: "hari berturut-turut", icon: "fire", size: 22 },
@@ -140,11 +141,11 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
             </button>
           </div>
           <dl className="grid gap-2">
-            {target.map(([label, key]) => (
+            {target.map(([label, key, satuan]) => (
               <div key={key} className="flex items-center justify-between gap-2">
                 <dt className="font-medium">{label}</dt>
                 <dd className="grid min-h-[30px] min-w-[100px] place-items-center rounded-lg bg-green-light px-2 text-sm font-semibold">
-                  {data?.nutrition_target ? `${formatAngka.format(data.nutrition_target[key])} g` : "—"}
+                  {data?.nutrition_target ? `${formatAngka.format(data.nutrition_target[key])} ${satuan}` : "—"}
                 </dd>
               </div>
             ))}
@@ -166,6 +167,9 @@ export default function ProfilView({ statistik }: { statistik: StatistikProfil |
           {jadwal === null ? (
             !galatJadwal && <p role="status" className="text-sm">Memuat jadwal…</p>
           ) : jadwal.length === 0 ? (
+          {data?.nutrition_target && (
+            <p className="text-xs">Perkiraan kebutuhan energi: {formatAngka.format(data.nutrition_target.kalori_target)} kkal per hari (angka pendukung).</p>
+          )}
             <p className="text-sm">Belum ada jadwal</p>
           ) : (
             <ul className="grid gap-2">

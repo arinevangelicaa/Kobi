@@ -29,6 +29,8 @@ export type DataProfil = {
     protein_target_g: number;
     karbohidrat_target_g: number;
     lemak_target_g: number;
+    zat_besi_target_mg: number;
+    kalori_target: number;
   } | null;
 };
 
