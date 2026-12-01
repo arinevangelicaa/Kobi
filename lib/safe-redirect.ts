@@ -16,7 +16,6 @@ export function pathRedirectAman(
 ): string {
   if (typeof nilai !== "string") return fallback;
   if (!nilai.startsWith("/") || nilai.startsWith("//")) return fallback;
-  // eslint-disable-next-line no-control-regex
   if (/[\\\u0000-\u001f\u007f]/.test(nilai)) return fallback;
 
   try {
