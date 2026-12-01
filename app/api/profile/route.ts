@@ -103,16 +103,30 @@ async function handlePatch(request: Request) {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
 
-    newNutritionTarget = await prisma.nutritionTarget.create({
-      data: {
-        user_id: userId,
-        kalori_target: targets.kalori_target,
-        protein_target_g: targets.protein_target_g,
-        karbohidrat_target_g: targets.karbohidrat_target_g,
-        lemak_target_g: targets.lemak_target_g,
-        zat_besi_target_mg: targets.zat_besi_target_mg,
-        berlaku_sejak: today,
-      },
+    const dataTarget = {
+      kalori_target: targets.kalori_target,
+      protein_target_g: targets.protein_target_g,
+      karbohidrat_target_g: targets.karbohidrat_target_g,
+      lemak_target_g: targets.lemak_target_g,
+      zat_besi_target_mg: targets.zat_besi_target_mg,
+    };
+
+    // Baris target hari ini (termasuk yang dibuat otomatis saat pertama dipakai)
+    // diganti, bukan ditumpuk: tanpa kolom pembeda, dua baris dengan
+    // `berlaku_sejak` sama akan membuat urutan "terbaru" tidak menentu.
+    newNutritionTarget = await prisma.$transaction(async (tx) => {
+      const diperbarui = await tx.nutritionTarget.updateMany({
+        where: { user_id: userId, berlaku_sejak: today },
+        data: dataTarget,
+      });
+      if (diperbarui.count > 0) {
+        return tx.nutritionTarget.findFirstOrThrow({
+          where: { user_id: userId, berlaku_sejak: today },
+        });
+      }
+      return tx.nutritionTarget.create({
+        data: { user_id: userId, ...dataTarget, berlaku_sejak: today },
+      });
     });
   } else {
     // Ambil target nutrisi aktif saat ini

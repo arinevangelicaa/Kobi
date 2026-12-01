@@ -188,12 +188,8 @@ describe("profil dan target gizi", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe(user.email);
   });
 
-  // Catatan risiko laten (bukan galat yang terlihat): dua PATCH data fisik di
-  // hari yang sama menghasilkan dua baris dengan `berlaku_sejak` sama, dan GET
-  // memakai `findFirst orderBy berlaku_sejak desc` tanpa penentu seri. Standar SQL
-  // tidak menjamin baris mana yang kembali; pada Postgres 16 dengan indeks
-  // (user_id, berlaku_sejak) yang terbaca adalah baris terbaru, jadi tes ini lulus.
-  // Bila suatu saat gagal, tambahkan `dibuat_pada`/id sebagai urutan kedua.
+  // PATCH di hari yang sama mengganti baris target hari itu, bukan menumpuk,
+  // supaya `findFirst orderBy berlaku_sejak desc` tidak bergantung pada urutan seri.
   it("dua PATCH data fisik di hari yang sama, GET /api/profile memuat target terbaru", async () => {
     await penggunaTerdaftar();
 
@@ -203,6 +199,7 @@ describe("profil dan target gizi", () => {
     const terbaru = hitungTargetGizi({ berat_badan_kg: 100, tinggi_badan_cm: 160 });
     const tampil = await (await profileGet()).json();
     expect(tampil.nutrition_target.kalori_target).toBe(terbaru.kalori_target);
+    expect(await prisma.nutritionTarget.count()).toBe(1);
   });
 });
 
