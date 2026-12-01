@@ -5,6 +5,7 @@ import { GET as mealsGet, POST as mealsPost } from "@/app/api/meals/route";
 import { GET as dailyGet } from "@/app/api/nutrition/daily/route";
 import { namaModelVersi } from "@/lib/ai/bedrock";
 import { BATAS } from "@/lib/rate-limit";
+import { hitungTargetGizi } from "@/lib/services/nutrition-target";
 
 import {
   ESTIMASI_CONTOH,
@@ -142,15 +143,26 @@ describe("catat makan: estimasi AI berhasil", () => {
     expect(gizi.kesenjangan[0].zat).toBe("zat_besi_mg");
   });
 
-  it("GET /api/nutrition/daily tanpa target: target null, kesenjangan kosong", async () => {
+  it("GET /api/nutrition/daily tanpa target: dihitung dari profil, disimpan sekali, dan ditandai perkiraan", async () => {
     const user = await buatUser();
     masukSebagai(user.id);
 
-    const { gizi_harian: gizi } = await (await dailyGet(get(`/api/nutrition/daily?tanggal=${TANGGAL}`))).json();
+    for (let i = 0; i < 2; i++) {
+      const { gizi_harian: gizi } = await (await dailyGet(get(`/api/nutrition/daily?tanggal=${TANGGAL}`))).json();
 
-    expect(gizi.target).toBeNull();
-    expect(gizi.kesenjangan).toEqual([]);
-    expect(gizi.jumlah_catatan).toBe(0);
+      const harapan = hitungTargetGizi({});
+      expect(gizi.target).toEqual({
+        protein_g: harapan.protein_target_g,
+        karbohidrat_g: harapan.karbohidrat_target_g,
+        lemak_g: harapan.lemak_target_g,
+        zat_besi_mg: harapan.zat_besi_target_mg,
+        kalori: harapan.kalori_target,
+      });
+      expect(gizi.target_perkiraan).toBe(true);
+      expect(gizi.kesenjangan).toHaveLength(4);
+      expect(gizi.jumlah_catatan).toBe(0);
+    }
+    expect(await prisma.nutritionTarget.count({ where: { user_id: user.id } })).toBe(1);
   });
 
   it("GET /api/meals?tanggal= memuat catatan hari itu (terbaru dulu) dan tidak memuat hari lain", async () => {
