@@ -109,4 +109,3 @@ Model Software Product Quality; karakteristik: Functional Suitability, Security,
 
 ### Temuan lanjutan (belum diperbaiki)
 - `POST /api/recommendations` belum punya rate limit (tidak memanggil layanan eksternal, jadi risikonya hanya beban basis data).
-- `DELETE /api/schedules/{id}` milik orang lain menjawab 403, bukan 404, sehingga membocorkan bahwa id itu ada.

@@ -274,7 +274,7 @@ describe("jadwal kuliah", () => {
     expect(await prisma.classSchedule.count()).toBe(0);
   });
 
-  it("DELETE milik sendiri 204; milik orang lain ditolak dan baris tetap ada", async () => {
+  it("DELETE milik sendiri 204; milik orang lain 404 (sama dengan tidak ada) dan baris tetap ada", async () => {
     const a = await buatUser("A");
     const b = await buatUser("B");
     const jadwal = await prisma.classSchedule.create({
@@ -289,7 +289,8 @@ describe("jadwal kuliah", () => {
 
     masukSebagai(b.id);
     const ditolak = await scheduleDelete(buatRequest("DELETE", `/api/schedules/${jadwal.id}`), paramsId(jadwal.id));
-    expect(ditolak.status).toBe(403);
+    expect(ditolak.status).toBe(404);
+    expect((await ditolak.json()).error.code).toBe("NOT_FOUND");
     expect(await prisma.classSchedule.count()).toBe(1);
 
     masukSebagai(a.id);
