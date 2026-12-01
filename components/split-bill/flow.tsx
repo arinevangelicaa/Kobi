@@ -97,13 +97,8 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
     };
     try {
       const key = historyKey(userId);
-      let stored: unknown = [];
-      try {
-        stored = JSON.parse(localStorage.getItem(key) ?? "[]");
-      } catch {
-        // Riwayat rusak tidak bisa dibaca; mulai ulang dari daftar kosong.
-      }
-      const entries = parseHistory(stored);
+      // JSON rusak melempar ke catch luar: riwayat lama tidak ditimpa.
+      const entries = parseHistory(JSON.parse(localStorage.getItem(key) ?? "[]"));
       localStorage.setItem(key, JSON.stringify([entry, ...entries]));
       return true;
     } catch {
@@ -139,7 +134,7 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       onContinue={(selected) => {
       updateDraft({
         source: selected, feedback: "", step: selected === "struk" ? "upload" : "manual",
-        ...(selected !== source ? { photoUrl: "" } : {}),
+        ...(selected !== source ? { items: [blankItem], photoUrl: "" } : {}),
       });
     }} />;
   }
