@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "@/components/ui/button";
-import Disclaimer from "@/components/ui/disclaimer";
 import { formatJarak } from "@/components/recommendation/format";
 import { ambilLokasi, GalatLokasi, LOKASI_PUSAT_KAMPUS } from "@/components/recommendation/lokasi";
 import {
@@ -126,7 +125,15 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           >
             {dipilih ? "Dipilih" : menyimpan ? "Menyimpan pilihan…" : "Pilih menu ini"}
           </Button>
-          <div role="status" className="sr-only">{dipilih && `Pilihan ${item.nama_menu} tersimpan.`}</div>
+          <div role="status" className="text-xs">{dipilih && "Pilihanmu tersimpan."}</div>
+          {dipilih && (
+            <Link
+              href={{ pathname: "/catat", query: { menu: item.nama_menu } }}
+              className="flex min-h-11 items-center justify-center rounded-xl bg-green px-3 text-sm font-semibold text-cream focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Catat setelah makan
+            </Link>
+          )}
           {pilihan instanceof GalatRekomendasiClient && (
             <p role="alert" className="text-sm">
               {pilihan.message}
@@ -164,8 +171,16 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
 
   const nilaiAnggaran = anggaran === "" ? Number.NaN : Number(anggaran);
   const sedangMemuat = proses !== null;
-  const adaGarisLurus = hasil?.some((item) => item.sumber_jarak === "estimasi") ?? false;
   const bisaPilihSelaManual = galatKode === "NO_SCHEDULE" || galatKode === "IN_CLASS" || galatKode === "GAP_TOO_SHORT";
+
+  function gunakanPusatKampus() {
+    setSumber("kampus");
+    setGalat("");
+    setGalatKode(null);
+    setGalatLokasi(false);
+    setHasil(null);
+    setInfoSela(null);
+  }
 
   async function cari(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -226,7 +241,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
       <header className="px-3 pt-[11px]">
         <h1 className="text-2xl leading-9 font-semibold text-orange">Rekomendasi</h1>
         <p className="mt-2 text-sm leading-5">
-          Cari menu warung terdekat yang pas dengan anggaran dan sela waktumu, dengan protein yang membantu kebutuhan harianmu.
+          Cari menu sesuai anggaran dan sela waktumu. Katalog saat ini mencakup warung sekitar UGM.
         </p>
       </header>
 
@@ -377,12 +392,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             {galatLokasi && sumber === "gps" && (
               <button
                 type="button"
-                onClick={() => {
-                  setSumber("kampus");
-                  setGalat("");
-                  setGalatKode(null);
-                  setGalatLokasi(false);
-                }}
+                onClick={gunakanPusatKampus}
                 className="min-h-11 cursor-pointer justify-self-start rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Pakai pusat kampus saja
@@ -436,10 +446,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
           ) : hasil.length === 0 ? (
             <div className="grid gap-1 rounded-2xl bg-white p-3 text-sm ring-1 ring-green/10 ring-inset">
               <p className="font-semibold">Belum ada menu yang cocok.</p>
-              <p>
-                Coba naikkan batas anggaran atau pilih sela waktu yang lebih panjang. Warung yang sedang tutup atau
-                terlalu jauh tidak ditampilkan.
-              </p>
+              <p>Coba naikkan anggaran atau pilih sela waktu yang lebih panjang.</p>
             </div>
           ) : (
             <>
@@ -461,6 +468,15 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             </>
           )}
         </div>
+        {hasil?.length === 0 && sumber === "gps" && (
+          <button
+            type="button"
+            onClick={gunakanPusatKampus}
+            className="min-h-11 cursor-pointer justify-self-start rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Pakai pusat kampus saja
+          </button>
+        )}
         {hasil !== null && hasil.length > 0 && (
           <>
             <ol className="grid gap-2">
@@ -471,17 +487,11 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             {hasil.some((item) => !item.rekomendasi_id) && (
               <p className="text-sm">Pilihan belum bisa disimpan untuk hasil ini. Coba cari lagi.</p>
             )}
-            {adaGarisLurus && (
-              <p className="text-xs leading-4 text-green/75">
-                Jarak dihitung garis lurus dari titik yang kamu pilih (lokasimu atau pusat kampus), bukan lewat jalan, jadi
-                perjalanan sebenarnya bisa lebih jauh.
-              </p>
-            )}
           </>
         )}
       </section>
 
-      <Disclaimer />
+      <p className="px-1 text-xs text-green/80">Estimasi gizi bukan nasihat medis.</p>
     </div>
   );
 }

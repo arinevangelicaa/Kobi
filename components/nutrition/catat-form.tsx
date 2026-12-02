@@ -25,9 +25,9 @@ const nutrisiLain = [
 
 const PESAN_TERTUNDA = "Estimasi masih tertunda. Coba lagi nanti.";
 
-export default function CatatForm() {
+export default function CatatForm({ teksAwal = "" }: { teksAwal?: string }) {
   const router = useRouter();
-  const [teks, setTeks] = useState("");
+  const [teks, setTeks] = useState(teksAwal);
   const [hasil, setHasil] = useState<HasilAnalisis | null>(null);
   const [galat, setGalat] = useState("");
   const [sesiHabis, setSesiHabis] = useState(false);
