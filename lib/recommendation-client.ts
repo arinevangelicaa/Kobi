@@ -22,14 +22,31 @@ const rekomendasiSchema = z.object({
   sumber_jarak: z.enum(["rute", "estimasi"]),
 });
 
+const sumberSelaSchema = z.enum(["manual", "jadwal_kuliah", "bebas_hari_ini"]);
+
 const responsSchema = z.object({
   success: z.literal(true),
   recommendations: z.array(rekomendasiSchema),
+  sela_waktu_menit: z.number().int().positive().optional(),
+  sumber_sela: sumberSelaSchema.optional(),
+  kelas_berikutnya: z
+    .object({
+      mata_kuliah: z.string(),
+      jam_mulai: z.string(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type ItemRekomendasi = z.infer<typeof rekomendasiSchema>;
+export type SumberSela = z.infer<typeof sumberSelaSchema>;
 
-export type HasilRekomendasi = { rekomendasi: ItemRekomendasi[] };
+export type HasilRekomendasi = {
+  rekomendasi: ItemRekomendasi[];
+  sela_waktu_menit?: number;
+  sumber_sela?: SumberSela;
+  kelas_berikutnya?: { mata_kuliah: string; jam_mulai: string } | null;
+};
 
 /** Galat dari pemanggilan API rekomendasi, dengan kode agar UI bisa memilih tindakan. */
 export class GalatRekomendasiClient extends Error {
@@ -102,7 +119,12 @@ export async function mintaRekomendasi(input: InputRekomendasi): Promise<HasilRe
   if (!hasil.success) {
     throw new GalatRekomendasiClient("Respons tidak dikenali. Periksa koneksi lalu coba lagi.", "INVALID_RESPONSE");
   }
-  return { rekomendasi: hasil.data.recommendations };
+  return {
+    rekomendasi: hasil.data.recommendations,
+    ...(hasil.data.sela_waktu_menit !== undefined ? { sela_waktu_menit: hasil.data.sela_waktu_menit } : {}),
+    ...(hasil.data.sumber_sela !== undefined ? { sumber_sela: hasil.data.sumber_sela } : {}),
+    ...(hasil.data.kelas_berikutnya !== undefined ? { kelas_berikutnya: hasil.data.kelas_berikutnya } : {}),
+  };
 }
 
 export async function pilihRekomendasi(id: string): Promise<void> {

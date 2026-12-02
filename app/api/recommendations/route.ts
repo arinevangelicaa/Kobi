@@ -7,8 +7,10 @@ import { dateKeJamStr } from "@/lib/db-time";
 import { logger } from "@/lib/logger";
 import { dapatkanGiziHarian } from "@/lib/services/daily-nutrition";
 import type { Kesenjangan } from "@/lib/services/nutrition-gap";
+import { dapatkanJadwal } from "@/lib/services/profile";
 import {
   dapatkanRekomendasiMenu,
+  hitungSelaDariJadwal,
   type MenuItemInfo,
   type VendorInfo,
 } from "@/lib/services/recommendation";
@@ -34,6 +36,25 @@ async function handlePost(request: Request) {
   }
 
   const data = parsed.data;
+  const waktuSekarang = data.waktu ? new Date(data.waktu) : new Date();
+
+  let selaWaktuMenit: number;
+  let sumberSela: "manual" | "jadwal_kuliah" | "bebas_hari_ini";
+  let kelasBerikutnya: { mata_kuliah: string; jam_mulai: string } | null = null;
+
+  if (data.sela_waktu_menit !== undefined) {
+    selaWaktuMenit = data.sela_waktu_menit;
+    sumberSela = "manual";
+  } else {
+    const jadwal = await dapatkanJadwal(userId);
+    const hasilSela = hitungSelaDariJadwal(jadwal, waktuSekarang);
+    if (!hasilSela.ok) {
+      return errorResponse(400, hasilSela.kode, hasilSela.pesan);
+    }
+    selaWaktuMenit = hasilSela.sela_waktu_menit;
+    sumberSela = hasilSela.sumber_sela;
+    kelasBerikutnya = hasilSela.kelas_berikutnya;
+  }
 
   // Hari = hari kalender WIB, bukan tengah malam zona waktu proses server.
   let kesenjanganGizi: Kesenjangan[] | undefined;
@@ -80,7 +101,6 @@ async function handlePost(request: Request) {
   }
 
   const lokasiPengguna = { latitude: data.latitude, longitude: data.longitude };
-  const waktuSekarang = data.waktu ? new Date(data.waktu) : new Date();
 
   const rekomendasi = dapatkanRekomendasiMenu(
     vendors,
@@ -88,7 +108,7 @@ async function handlePost(request: Request) {
     {
       lokasiPengguna,
       batas_anggaran: data.batas_anggaran,
-      sela_waktu_menit: data.sela_waktu_menit,
+      sela_waktu_menit: selaWaktuMenit,
       waktuSekarang,
       kesenjanganGizi,
       kecepatanTempuhKmJam: data.kecepatan_km_jam ?? 15,
@@ -109,7 +129,7 @@ async function handlePost(request: Request) {
           vendor_id: r.vendor_id,
           gizi_disasar: r.gizi_disasar,
           batas_anggaran: data.batas_anggaran,
-          sela_waktu_menit: data.sela_waktu_menit,
+          sela_waktu_menit: selaWaktuMenit,
           jarak_meter: r.jarak_meter,
           status: "ditampilkan",
         })),
@@ -124,6 +144,9 @@ async function handlePost(request: Request) {
   return NextResponse.json({
     success: true,
     count: rekomendasi.length,
+    sela_waktu_menit: selaWaktuMenit,
+    sumber_sela: sumberSela,
+    kelas_berikutnya: kelasBerikutnya,
     recommendations: riwayatTersimpan
       ? denganId
       : rekomendasi.map((item) => ({ ...item, rekomendasi_id: null })),

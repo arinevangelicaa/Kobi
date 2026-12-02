@@ -83,4 +83,21 @@ describe("recommendationQuerySchema", () => {
     expect(hasil.durasi_makan_menit).toBe(30);
     expect(hasil.jumlah).toBe(3);
   });
+
+  it("mengizinkan sela_waktu_menit dikosongkan agar dibaca dari jadwal kuliah", () => {
+    const hasil = recommendationQuerySchema.parse({
+      latitude: -7.76346,
+      longitude: 110.37365,
+      batas_anggaran: 20000,
+    });
+    expect(hasil.sela_waktu_menit).toBeUndefined();
+
+    const denganNull = recommendationQuerySchema.safeParse({
+      latitude: -7.76346,
+      longitude: 110.37365,
+      batas_anggaran: 20000,
+      sela_waktu_menit: null,
+    });
+    expect(denganNull.success).toBe(false);
+  });
 });

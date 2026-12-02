@@ -6,6 +6,7 @@
  * pada Prisma atau pemanggilan HTTP jaringan, sehingga dapat diuji secara independen.
  */
 
+import { rentangHariWIB } from "../time-wib";
 import type { Kesenjangan } from "./nutrition-gap";
 
 export interface Koordinat {
@@ -331,4 +332,96 @@ export function dapatkanRekomendasiMenu(
 
   // 4. Urutkan berdasarkan skor tertinggi dan batasi jumlah rekomendasi
   return menuTerskor.sort((a, b) => b.skor - a.skor).slice(0, jumlahRekomendasi);
+}
+
+export interface JadwalSelaInput {
+  mata_kuliah: string;
+  hari: number; // 1 = Senin .. 7 = Minggu
+  jam_mulai: string | null; // "HH:MM" WIB
+  jam_selesai: string | null; // "HH:MM" WIB
+}
+
+export type HasilSelaJadwal =
+  | {
+      ok: true;
+      sela_waktu_menit: number;
+      sumber_sela: "jadwal_kuliah" | "bebas_hari_ini";
+      kelas_berikutnya: { mata_kuliah: string; jam_mulai: string } | null;
+    }
+  | {
+      ok: false;
+      kode: "NO_SCHEDULE" | "IN_CLASS" | "GAP_TOO_SHORT";
+      pesan: string;
+    };
+
+/**
+ * Menghitung sela waktu luang (menit) berdasarkan jadwal kuliah hari ini (WIB).
+ * Dipakai saat pengguna mengosongkan `sela_waktu_menit` di permintaan rekomendasi.
+ */
+export function hitungSelaDariJadwal(
+  jadwal: readonly JadwalSelaInput[],
+  waktuSekarang: Date = new Date(),
+): HasilSelaJadwal {
+  if (jadwal.length === 0) {
+    return {
+      ok: false,
+      kode: "NO_SCHEDULE",
+      pesan: "Belum ada jadwal kuliah. Tambahkan jadwal di Profil atau pilih sela waktu manual.",
+    };
+  }
+
+  const { tanggal } = rentangHariWIB(waktuSekarang);
+  const hariIni = new Date(`${tanggal}T00:00:00Z`).getUTCDay() || 7;
+  const menitSekarang = menitWIBSejakTengahMalam(waktuSekarang);
+
+  const jadwalHariIni = jadwal
+    .filter(
+      (k): k is JadwalSelaInput & { jam_mulai: string; jam_selesai: string } =>
+        k.hari === hariIni && Boolean(k.jam_mulai) && Boolean(k.jam_selesai),
+    )
+    .map((k) => ({
+      mata_kuliah: k.mata_kuliah,
+      jam_mulai: k.jam_mulai,
+      jam_selesai: k.jam_selesai,
+      mulai: menitSejakTengahMalam(k.jam_mulai),
+      selesai: menitSejakTengahMalam(k.jam_selesai),
+    }))
+    .sort((a, b) => a.mulai - b.mulai || a.selesai - b.selesai);
+
+  const sedangBerlangsung = jadwalHariIni.find(
+    (k) => k.mulai <= menitSekarang && menitSekarang < k.selesai,
+  );
+  if (sedangBerlangsung) {
+    return {
+      ok: false,
+      kode: "IN_CLASS",
+      pesan: `Saat ini sedang jam kuliah (${sedangBerlangsung.mata_kuliah} sampai ${sedangBerlangsung.jam_selesai}). Pilih sela waktu manual jika tetap ingin mencari.`,
+    };
+  }
+
+  const berikutnya = jadwalHariIni.find((k) => k.mulai > menitSekarang);
+  if (!berikutnya) {
+    return {
+      ok: true,
+      sela_waktu_menit: 480,
+      sumber_sela: "bebas_hari_ini",
+      kelas_berikutnya: null,
+    };
+  }
+
+  const selisih = berikutnya.mulai - menitSekarang;
+  if (selisih < 5) {
+    return {
+      ok: false,
+      kode: "GAP_TOO_SHORT",
+      pesan: `Kelas berikutnya (${berikutnya.mata_kuliah}) dimulai dalam ${selisih} menit. Pilih sela waktu manual jika tetap ingin mencari.`,
+    };
+  }
+
+  return {
+    ok: true,
+    sela_waktu_menit: Math.min(480, selisih),
+    sumber_sela: "jadwal_kuliah",
+    kelas_berikutnya: { mata_kuliah: berikutnya.mata_kuliah, jam_mulai: berikutnya.jam_mulai },
+  };
 }

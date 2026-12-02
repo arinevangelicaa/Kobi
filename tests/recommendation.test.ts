@@ -4,6 +4,7 @@ import {
   apakahWarungBuka,
   dapatkanRekomendasiMenu,
   hitungJarakHaversine,
+  hitungSelaDariJadwal,
   hitungWaktuTempuhMenit,
   menitWIBSejakTengahMalam,
   type MenuItemInfo,
@@ -301,5 +302,67 @@ describe("dapatkanRekomendasiMenu", () => {
     expect(hasil[0]?.nama_warung).toBe("Ayam Goreng Ninit");
     expect(hasil[0]?.alasan).toContain("Ayam Goreng Ninit");
     expect(hasil[1]?.nama_warung).toBe("Warmindo Pamungkas");
+  });
+});
+
+describe("hitungSelaDariJadwal", () => {
+  const jadwal = [
+    { mata_kuliah: "Algoritma", hari: 4, jam_mulai: "08:00", jam_selesai: "10:00" },
+    { mata_kuliah: "Basis Data", hari: 4, jam_mulai: "11:15", jam_selesai: "13:00" },
+    { mata_kuliah: "Jaringan", hari: 5, jam_mulai: "09:00", jam_selesai: "11:00" },
+  ];
+
+  it("menolak bila pengguna belum punya jadwal sama sekali", () => {
+    const hasil = hitungSelaDariJadwal([], new Date("2026-09-24T10:30:00+07:00"));
+    expect(hasil).toMatchObject({ ok: false, kode: "NO_SCHEDULE" });
+  });
+
+  it("menghitung sela menuju kelas berikutnya pada hari yang sama (WIB)", () => {
+    // Kamis 2026-09-24 pukul 10:15 WIB (03:15 UTC) -> sebelum Basis Data 11:15 (60 menit)
+    const hasil = hitungSelaDariJadwal(jadwal, new Date("2026-09-24T03:15:00.000Z"));
+    expect(hasil).toEqual({
+      ok: true,
+      sela_waktu_menit: 60,
+      sumber_sela: "jadwal_kuliah",
+      kelas_berikutnya: { mata_kuliah: "Basis Data", jam_mulai: "11:15" },
+    });
+  });
+
+  it("membatasi sela maksimal 480 menit bila kelas masih sangat lama", () => {
+    // Kamis 01:00 WIB (Rabu 18:00 UTC) -> ke kelas 11:00 WIB (600 menit -> 480)
+    const hasil = hitungSelaDariJadwal(
+      [{ mata_kuliah: "Siang", hari: 4, jam_mulai: "11:00", jam_selesai: "12:00" }],
+      new Date("2026-09-23T18:00:00.000Z"),
+    );
+    expect(hasil).toMatchObject({ ok: true, sela_waktu_menit: 480, sumber_sela: "jadwal_kuliah" });
+  });
+
+  it("mengembalikan IN_CLASS saat jam sekarang berada di dalam jadwal kuliah", () => {
+    const hasil = hitungSelaDariJadwal(jadwal, new Date("2026-09-24T09:00:00+07:00"));
+    expect(hasil).toMatchObject({ ok: false, kode: "IN_CLASS" });
+  });
+
+  it("mengembalikan GAP_TOO_SHORT bila kelas berikutnya kurang dari 5 menit lagi", () => {
+    const hasil = hitungSelaDariJadwal(jadwal, new Date("2026-09-24T11:12:00+07:00"));
+    expect(hasil).toMatchObject({ ok: false, kode: "GAP_TOO_SHORT" });
+  });
+
+  it("mengembalikan bebas_hari_ini bila punya jadwal tapi tidak ada kelas lagi hari ini", () => {
+    const selesaiHariIni = hitungSelaDariJadwal(jadwal, new Date("2026-09-24T14:00:00+07:00"));
+    expect(selesaiHariIni).toEqual({
+      ok: true,
+      sela_waktu_menit: 480,
+      sumber_sela: "bebas_hari_ini",
+      kelas_berikutnya: null,
+    });
+
+    // Sabtu (hari 6), jadwal hanya Kamis & Jumat
+    const hariKosong = hitungSelaDariJadwal(jadwal, new Date("2026-09-26T10:00:00+07:00"));
+    expect(hariKosong).toEqual({
+      ok: true,
+      sela_waktu_menit: 480,
+      sumber_sela: "bebas_hari_ini",
+      kelas_berikutnya: null,
+    });
   });
 });

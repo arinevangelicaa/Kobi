@@ -11,6 +11,7 @@ import {
   GalatRekomendasiClient,
   mintaRekomendasi,
   pilihRekomendasi,
+  type HasilRekomendasi,
   type ItemRekomendasi,
 } from "@/lib/recommendation-client";
 import { recommendationQuerySchema } from "@/lib/validation/recommendation";
@@ -20,12 +21,13 @@ const angka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
 const ANGGARAN_AWAL = "20000";
 const PILIHAN_ANGGARAN = [10000, 15000, 20000, 30000];
-const PILIHAN_SELA = [
+const PILIHAN_SELA: ReadonlyArray<{ menit: number | null; label: string }> = [
   { menit: 30, label: "30 menit" },
   { menit: 45, label: "45 menit" },
   { menit: 60, label: "1 jam" },
   { menit: 90, label: "1,5 jam" },
   { menit: 120, label: "2 jam" },
+  { menit: null, label: "Sesuai jadwal" },
 ];
 const SELA_AWAL = 45;
 
@@ -139,15 +141,19 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
   );
 }
 
-export default function RecommendationScreen() {
+type InfoSela = Pick<HasilRekomendasi, "sela_waktu_menit" | "sumber_sela" | "kelas_berikutnya">;
+
+export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadwal?: boolean | null }) {
   const [anggaran, setAnggaran] = useState(ANGGARAN_AWAL);
-  const [sela, setSela] = useState(SELA_AWAL);
+  const [sela, setSela] = useState<number | null>(SELA_AWAL);
   const [sumber, setSumber] = useState<SumberLokasi>("gps");
   const [proses, setProses] = useState<"lokasi" | "cari" | null>(null);
   const [galat, setGalat] = useState("");
+  const [galatKode, setGalatKode] = useState<string | null>(null);
   const [galatLokasi, setGalatLokasi] = useState(false);
   const [sesiHabis, setSesiHabis] = useState(false);
   const [hasil, setHasil] = useState<ItemRekomendasi[] | null>(null);
+  const [infoSela, setInfoSela] = useState<InfoSela | null>(null);
   const sedangProses = useRef(false);
   const judulHasil = useRef<HTMLHeadingElement>(null);
 
@@ -159,12 +165,14 @@ export default function RecommendationScreen() {
   const nilaiAnggaran = anggaran === "" ? Number.NaN : Number(anggaran);
   const sedangMemuat = proses !== null;
   const adaGarisLurus = hasil?.some((item) => item.sumber_jarak === "estimasi") ?? false;
+  const bisaPilihSelaManual = galatKode === "NO_SCHEDULE" || galatKode === "IN_CLASS" || galatKode === "GAP_TOO_SHORT";
 
   async function cari(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sedangProses.current) return;
 
     setGalat("");
+    setGalatKode(null);
     setGalatLokasi(false);
     setSesiHabis(false);
 
@@ -181,6 +189,7 @@ export default function RecommendationScreen() {
 
     sedangProses.current = true;
     setHasil(null);
+    setInfoSela(null);
     try {
       let lokasi = LOKASI_PUSAT_KAMPUS;
       if (sumber === "gps") {
@@ -188,15 +197,23 @@ export default function RecommendationScreen() {
         lokasi = await ambilLokasi();
       }
       setProses("cari");
-      const { rekomendasi } = await mintaRekomendasi({
+      const jawaban = await mintaRekomendasi({
         ...lokasi,
         batas_anggaran: cekAnggaran.data,
-        sela_waktu_menit: sela,
+        ...(sela !== null ? { sela_waktu_menit: sela } : {}),
       });
-      setHasil(rekomendasi);
+      setHasil(jawaban.rekomendasi);
+      setInfoSela({
+        sela_waktu_menit: jawaban.sela_waktu_menit,
+        sumber_sela: jawaban.sumber_sela,
+        kelas_berikutnya: jawaban.kelas_berikutnya,
+      });
     } catch (error) {
       if (error instanceof GalatLokasi) setGalatLokasi(true);
-      if (error instanceof GalatRekomendasiClient && error.kode === "UNAUTHORIZED") setSesiHabis(true);
+      if (error instanceof GalatRekomendasiClient) {
+        setGalatKode(error.kode);
+        if (error.kode === "UNAUTHORIZED") setSesiHabis(true);
+      }
       setGalat(error instanceof Error ? error.message : "Rekomendasi belum bisa dimuat. Coba lagi.");
     } finally {
       sedangProses.current = false;
@@ -263,18 +280,40 @@ export default function RecommendationScreen() {
           <div className="grid grid-cols-3 gap-2">
             {PILIHAN_SELA.map(({ menit, label }) => (
               <Pilihan
-                key={menit}
+                key={menit ?? "jadwal"}
                 name="sela_waktu_menit"
-                value={String(menit)}
+                value={menit === null ? "jadwal" : String(menit)}
                 checked={sela === menit}
-                onChange={() => setSela(menit)}
+                onChange={() => {
+                  setSela(menit);
+                  setGalat("");
+                  setGalatKode(null);
+                }}
                 disabled={sedangMemuat}
               >
                 {label}
               </Pilihan>
             ))}
           </div>
-          <p className="text-xs text-green/75">Waktu pergi, makan, dan kembali harus muat di sela ini.</p>
+          <p className="text-xs text-green/75">
+            {sela === null ? (
+              <>
+                Sela waktu dibaca otomatis dari jadwal kuliahmu hari ini.
+                {punyaJadwal === false && (
+                  <>
+                    {" "}
+                    Belum ada jadwal tersimpan —{" "}
+                    <Link href="/profil" className="font-semibold underline underline-offset-2">
+                      atur jadwal di Profil
+                    </Link>
+                    .
+                  </>
+                )}
+              </>
+            ) : (
+              "Waktu pergi, makan, dan kembali harus muat di sela ini."
+            )}
+          </p>
         </fieldset>
 
         <fieldset className="grid min-w-0 gap-2">
@@ -341,12 +380,36 @@ export default function RecommendationScreen() {
                 onClick={() => {
                   setSumber("kampus");
                   setGalat("");
+                  setGalatKode(null);
                   setGalatLokasi(false);
                 }}
                 className="min-h-11 cursor-pointer justify-self-start rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Pakai pusat kampus saja
               </button>
+            )}
+            {bisaPilihSelaManual && (
+              <div className="flex flex-wrap items-center gap-3">
+                {galatKode === "NO_SCHEDULE" && (
+                  <Link
+                    href="/profil"
+                    className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    Atur jadwal di Profil
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSela(SELA_AWAL);
+                    setGalat("");
+                    setGalatKode(null);
+                  }}
+                  className="min-h-11 cursor-pointer rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  Pilih sela 45 menit
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -379,7 +442,23 @@ export default function RecommendationScreen() {
               </p>
             </div>
           ) : (
-            <p className="text-sm">{hasil.length} menu cocok, diurutkan dari yang paling pas.</p>
+            <>
+              <p className="text-sm">{hasil.length} menu cocok, diurutkan dari yang paling pas.</p>
+              {infoSela?.sumber_sela === "jadwal_kuliah" && infoSela.sela_waktu_menit && (
+                <p className="text-xs text-green/75">
+                  Sela waktu dari jadwal kuliah: ± {infoSela.sela_waktu_menit} menit
+                  {infoSela.kelas_berikutnya
+                    ? ` sebelum ${infoSela.kelas_berikutnya.mata_kuliah} (${infoSela.kelas_berikutnya.jam_mulai.replace(":", ".")})`
+                    : ""}
+                  .
+                </p>
+              )}
+              {infoSela?.sumber_sela === "bebas_hari_ini" && (
+                <p className="text-xs text-green/75">
+                  Tidak ada jadwal kuliah lagi hari ini, sehingga sela waktu tidak dibatasi.
+                </p>
+              )}
+            </>
           )}
         </div>
         {hasil !== null && hasil.length > 0 && (
