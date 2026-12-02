@@ -1,6 +1,12 @@
 import CatatForm from "@/components/nutrition/catat-form";
+import { BATAS_TEKS_INPUT } from "@/lib/validation/meal";
 
-export default function CatatPage() {
+export default async function CatatPage({ searchParams }: {
+  searchParams: Promise<{ menu?: string | string[] }>;
+}) {
+  const { menu } = await searchParams;
+  const teksAwal = typeof menu === "string" ? menu.trim().slice(0, BATAS_TEKS_INPUT) : "";
+
   return (
     <>
       <header className="px-3 pt-[11px] pb-5">
@@ -9,7 +15,7 @@ export default function CatatPage() {
           Catat makanmu hari ini untuk mengetahui nutrisi di dalamnya
         </p>
       </header>
-      <CatatForm />
+      <CatatForm key={teksAwal} teksAwal={teksAwal} />
     </>
   );
 }

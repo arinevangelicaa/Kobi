@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "@/components/ui/button";
-import Disclaimer from "@/components/ui/disclaimer";
 import { formatJarak } from "@/components/recommendation/format";
 import { ambilLokasi, GalatLokasi, LOKASI_PUSAT_KAMPUS } from "@/components/recommendation/lokasi";
 import {
@@ -126,7 +126,15 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           >
             {dipilih ? "Dipilih" : menyimpan ? "Menyimpan pilihan…" : "Pilih menu ini"}
           </Button>
-          <div role="status" className="sr-only">{dipilih && `Pilihan ${item.nama_menu} tersimpan.`}</div>
+          <div role="status" className="text-xs">{dipilih && "Pilihanmu tersimpan."}</div>
+          {dipilih && (
+            <Link
+              href={{ pathname: "/catat", query: { menu: item.nama_menu } }}
+              className="flex min-h-11 items-center justify-center rounded-xl bg-green px-3 text-sm font-semibold text-cream focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Catat setelah makan
+            </Link>
+          )}
           {pilihan instanceof GalatRekomendasiClient && (
             <p role="alert" className="text-sm">
               {pilihan.message}
@@ -164,8 +172,16 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
 
   const nilaiAnggaran = anggaran === "" ? Number.NaN : Number(anggaran);
   const sedangMemuat = proses !== null;
-  const adaGarisLurus = hasil?.some((item) => item.sumber_jarak === "estimasi") ?? false;
   const bisaPilihSelaManual = galatKode === "NO_SCHEDULE" || galatKode === "IN_CLASS" || galatKode === "GAP_TOO_SHORT";
+
+  function gunakanPusatKampus() {
+    setSumber("kampus");
+    setGalat("");
+    setGalatKode(null);
+    setGalatLokasi(false);
+    setHasil(null);
+    setInfoSela(null);
+  }
 
   async function cari(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -223,10 +239,16 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
 
   return (
     <div className="space-y-4">
-      <header className="px-3 pt-[11px]">
-        <h1 className="text-2xl leading-9 font-semibold text-orange">Rekomendasi</h1>
+      <header className="px-1 pt-[11px]">
+        <div className="flex items-center gap-2">
+          <Link href="/beranda" aria-label="Kembali ke Beranda"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-green-light focus-visible:outline-2 focus-visible:outline-offset-2">
+            <ArrowLeft aria-hidden="true" size={22} />
+          </Link>
+          <h1 className="text-2xl leading-9 font-semibold text-orange">Rekomendasi</h1>
+        </div>
         <p className="mt-2 text-sm leading-5">
-          Cari menu warung terdekat yang pas dengan anggaran dan sela waktumu, dengan protein yang membantu kebutuhan harianmu.
+          Mau makan apa di sekitar UGM?
         </p>
       </header>
 
@@ -250,24 +272,21 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
               setAnggaran(event.target.value.replace(/\D/g, ""));
               setGalat("");
             }}
-            aria-describedby="petunjuk-anggaran"
             readOnly={sedangMemuat}
             className="min-h-11 w-full rounded-xl border border-green bg-cream px-[15px] py-[11px] text-base leading-6 focus-visible:outline-2 focus-visible:outline-offset-2"
           />
-          <p id="petunjuk-anggaran" className="text-xs text-green/75">
-            {Number.isNaN(nilaiAnggaran) ? "Minimal Rp1.000." : `${rupiah.format(nilaiAnggaran)}. Minimal Rp1.000.`}
-          </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Pilihan cepat anggaran">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Pilihan cepat anggaran">
             {PILIHAN_ANGGARAN.map((nilai) => (
               <button
                 key={nilai}
                 type="button"
+                aria-pressed={nilaiAnggaran === nilai}
                 disabled={sedangMemuat}
                 onClick={() => {
                   setAnggaran(String(nilai));
                   setGalat("");
                 }}
-                className="min-h-11 cursor-pointer rounded-xl border border-green px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-65"
+                className="min-h-11 cursor-pointer rounded-xl border border-green px-2 text-xs font-semibold aria-pressed:bg-green aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-65"
               >
                 {rupiah.format(nilai)}
               </button>
@@ -295,25 +314,11 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
               </Pilihan>
             ))}
           </div>
-          <p className="text-xs text-green/75">
-            {sela === null ? (
-              <>
-                Sela waktu dibaca otomatis dari jadwal kuliahmu hari ini.
-                {punyaJadwal === false && (
-                  <>
-                    {" "}
-                    Belum ada jadwal tersimpan —{" "}
-                    <Link href="/profil" className="font-semibold underline underline-offset-2">
-                      atur jadwal di Profil
-                    </Link>
-                    .
-                  </>
-                )}
-              </>
-            ) : (
-              "Waktu pergi, makan, dan kembali harus muat di sela ini."
-            )}
-          </p>
+          {sela === null && punyaJadwal === false && (
+            <Link href="/profil" className="justify-self-start text-xs font-semibold underline underline-offset-2">
+              Tambahkan jadwal di Profil
+            </Link>
+          )}
         </fieldset>
 
         <fieldset className="grid min-w-0 gap-2">
@@ -346,18 +351,14 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
               Pusat kampus
             </Pilihan>
           </div>
-          <p className="text-xs text-green/75">
-            {sumber === "gps"
-              ? "Peramban akan meminta izin lokasi saat kamu menekan Cari rekomendasi. Lokasi hanya dipakai untuk menghitung jarak."
-              : "Jarak dihitung dari titik di sekitar pusat kampus UGM, bukan dari posisimu."}
-          </p>
         </fieldset>
 
         <Button
           type="submit"
           disabled={sedangMemuat}
-          className="min-h-12 cursor-pointer rounded-xl! text-sm font-semibold text-white! focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-65"
+          className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl! text-sm font-semibold text-white! focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-65"
         >
+          <Search aria-hidden="true" size={18} />
           {proses === "lokasi" ? "Mencari lokasimu…" : proses === "cari" ? "Mencari menu…" : "Cari rekomendasi"}
         </Button>
 
@@ -377,12 +378,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             {galatLokasi && sumber === "gps" && (
               <button
                 type="button"
-                onClick={() => {
-                  setSumber("kampus");
-                  setGalat("");
-                  setGalatKode(null);
-                  setGalatLokasi(false);
-                }}
+                onClick={gunakanPusatKampus}
                 className="min-h-11 cursor-pointer justify-self-start rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Pakai pusat kampus saja
@@ -436,10 +432,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
           ) : hasil.length === 0 ? (
             <div className="grid gap-1 rounded-2xl bg-white p-3 text-sm ring-1 ring-green/10 ring-inset">
               <p className="font-semibold">Belum ada menu yang cocok.</p>
-              <p>
-                Coba naikkan batas anggaran atau pilih sela waktu yang lebih panjang. Warung yang sedang tutup atau
-                terlalu jauh tidak ditampilkan.
-              </p>
+              <p>Coba naikkan anggaran atau pilih sela waktu yang lebih panjang.</p>
             </div>
           ) : (
             <>
@@ -461,6 +454,15 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             </>
           )}
         </div>
+        {hasil?.length === 0 && sumber === "gps" && (
+          <button
+            type="button"
+            onClick={gunakanPusatKampus}
+            className="min-h-11 cursor-pointer justify-self-start rounded px-1 text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Pakai pusat kampus saja
+          </button>
+        )}
         {hasil !== null && hasil.length > 0 && (
           <>
             <ol className="grid gap-2">
@@ -471,17 +473,11 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             {hasil.some((item) => !item.rekomendasi_id) && (
               <p className="text-sm">Pilihan belum bisa disimpan untuk hasil ini. Coba cari lagi.</p>
             )}
-            {adaGarisLurus && (
-              <p className="text-xs leading-4 text-green/75">
-                Jarak dihitung garis lurus dari titik yang kamu pilih (lokasimu atau pusat kampus), bukan lewat jalan, jadi
-                perjalanan sebenarnya bisa lebih jauh.
-              </p>
-            )}
           </>
         )}
       </section>
 
-      <Disclaimer />
+      <p className="px-1 text-xs text-green/80">Estimasi gizi bukan nasihat medis.</p>
     </div>
   );
 }
