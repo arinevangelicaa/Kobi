@@ -5,7 +5,7 @@
 # Jalankan sebagai root, sekali saja:
 #   curl -fsSL <url-raw-berkas-ini> | sudo bash      # atau salin lalu: sudo bash setup-server.sh
 #
-# STATUS: BELUM DIUJI di mesin AWS sungguhan (belum ada akun yang siap).
+# STATUS: diuji di Lightsail Ubuntu 24.04 (2026-12-02).
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -35,9 +35,14 @@ fi
 
 # Firewall mesin: hanya SSH, HTTP, HTTPS. (Firewall Lightsail/security group
 # tetap perlu dibatasi dengan cara yang sama di konsol AWS.)
-# Port sshd sebenarnya (bukan asumsi 22) supaya `ufw enable` tidak mengunci SSH.
-PORT_SSH="$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')"
-ufw allow "${PORT_SSH:-22}/tcp"
+# Port sshd sebenarnya dibuka supaya `ufw enable` tidak mengunci SSH, ditambah 22
+# sebagai jaring pengaman (Ubuntu 24.04 memakai ssh.socket, jadi port yang diubah
+# di sana tidak muncul di `sshd -T`). `|| true` agar kegagalan sshd -T tidak
+# menghentikan skrip sebelum ufw aktif.
+PORT_SSH_LIST="$(sshd -T 2>/dev/null | awk '/^port /{print $2}' || true)"
+for port in 22 $PORT_SSH_LIST; do
+  ufw allow "${port}/tcp"
+done
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable

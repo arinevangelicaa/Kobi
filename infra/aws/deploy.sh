@@ -11,8 +11,8 @@
 # migrasi harus kompatibel mundur dengan versi yang sedang berjalan (tambah
 # kolom/tabel dulu, hapus belakangan). Seed tidak dijalankan di sini.
 #
-# STATUS: BELUM DIUJI di mesin AWS sungguhan. Alur compose-nya sudah diuji lokal
-# dengan podman-compose (db, migrate, app sehat; daftar pengguna berhasil).
+# STATUS: diuji di Lightsail Ubuntu 24.04 (2026-12-02): build, migrasi, aplikasi
+# sehat, dan Caddy dengan sertifikat otomatis.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

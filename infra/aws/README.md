@@ -1,11 +1,13 @@
 # Infrastruktur AWS Kobi
 
-> **BELUM DIUJI DI AWS.** Belum ada akun AWS yang siap, jadi tidak ada satu pun
-> langkah di bawah yang pernah dijalankan di AWS. Yang sudah diuji **lokal**
-> dengan Podman: `Dockerfile` (build lolos), `compose.yml` (db sehat, migrasi
-> selesai, aplikasi sehat, `POST /api/auth/register` menulis ke Postgres,
-> `/api/meals` tanpa login dialihkan) dan sintaks bash `deploy.sh` dan
-> `setup-server.sh`. Pemanggilan Bedrock belum pernah dicoba ke layanan sungguhan.
+> **Status pengujian (2026-12-02).** Sudah diuji di AWS sungguhan: Lightsail
+> `small_3_0` (2 GB, Ubuntu 24.04, ap-southeast-1) dengan IP statis dan port
+> 22/80/443; `setup-server.sh` (setelah perbaikan SIGPIPE); `deploy.sh` (build,
+> migrasi, aplikasi dan Caddy sehat); sertifikat Let's Encrypt otomatis untuk
+> nama `<ip-dengan-strip>.sslip.io`; seed 17 warung dan 51 menu; Amazon Nova Lite
+> dari ap-southeast-1 lewat kunci API jangka panjang (`toolChoice: any` bekerja;
+> hasil `npm run eval:estimasi` ada di deskripsi PR #100). Belum diuji: workflow
+> `deploy.yml` lewat GitHub Actions, pencadangan, dan pemulihan dari cadangan.
 
 ## Rancangan
 
@@ -153,10 +155,9 @@ sebelum mengandalkannya.
 
 ## Hal yang belum teruji
 
-- Semua langkah di AWS (Lightsail/EC2, firewall, IP statis, `setup-server.sh`).
-- Pemanggilan Bedrock: ID model/inference profile per region, dukungan `toolChoice`
-  untuk Nova, kuota default, dan apakah Free Plan mengizinkannya.
-- Penerbitan sertifikat Caddy (butuh domain sungguhan).
+- Workflow `deploy.yml` (butuh secret dan variabel di environment `production`).
+- Cadangan harian dan pemulihannya.
+- Domain sendiri (yang diuji nama sslip.io; `KOBI_DOMAIN` cukup diganti).
 - Log aplikasi memuat peringatan `DATABASE_URL tanpa SSL di produksi`. Itu wajar
   di rancangan ini (lalu lintas hanya di jaringan internal Docker), tetapi akan
   muncul tiap start.
