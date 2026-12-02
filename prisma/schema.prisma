@@ -150,6 +150,9 @@ model MenuItem {
   estimasi_harga     Int
   estimasi_kalori    Int?
   estimasi_protein_g Decimal? @db.Decimal(6, 2)
+  estimasi_karbohidrat_g Decimal? @db.Decimal(6, 2)
+  estimasi_lemak_g Decimal? @db.Decimal(6, 2)
+  sumber_gizi String?
   tersedia           Boolean @default(true)
 
   vendor          Vendor           @relation(fields: [vendor_id], references: [id], onDelete: Cascade)

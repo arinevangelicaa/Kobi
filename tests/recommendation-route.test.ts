@@ -62,6 +62,9 @@ beforeEach(() => {
           estimasi_harga: 12000,
           estimasi_kalori: 450,
           estimasi_protein_g: 15,
+          estimasi_karbohidrat_g: 55,
+          estimasi_lemak_g: 0,
+          sumber_gizi: "TKPI 2020",
           tersedia: true,
         },
       ],
@@ -138,6 +141,19 @@ describe("Alasan rekomendasi menu", () => {
     jumlah_tanpa_estimasi: 0,
     jumlah_keyakinan_rendah: 0,
   };
+
+  it("mengirim gizi katalog dan sumbernya, termasuk nilai lemak 0 g", async () => {
+    const res = await postRekomendasi({ sela_waktu_menit: 45 });
+    expect(await res.json()).toMatchObject({
+      recommendations: [{
+        estimasi_kalori: 450,
+        estimasi_protein_g: 15,
+        estimasi_karbohidrat_g: 55,
+        estimasi_lemak_g: 0,
+        sumber_gizi: "TKPI 2020",
+      }],
+    });
+  });
 
   it("menjelaskan kontribusi protein jika ada target dan catatan yang mendukung", async () => {
     dapatkanGiziHarian.mockResolvedValue(giziTerisi);

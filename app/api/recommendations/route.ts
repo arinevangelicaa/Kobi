@@ -97,6 +97,9 @@ async function handlePost(request: Request) {
         estimasi_harga: m.estimasi_harga,
         estimasi_kalori: m.estimasi_kalori,
         estimasi_protein_g: m.estimasi_protein_g === null ? null : Number(m.estimasi_protein_g),
+        estimasi_karbohidrat_g: m.estimasi_karbohidrat_g === null ? null : Number(m.estimasi_karbohidrat_g),
+        estimasi_lemak_g: m.estimasi_lemak_g === null ? null : Number(m.estimasi_lemak_g),
+        sumber_gizi: m.sumber_gizi,
         tersedia: m.tersedia,
       });
     }

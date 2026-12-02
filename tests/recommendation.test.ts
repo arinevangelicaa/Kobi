@@ -10,6 +10,17 @@ import {
   type MenuItemInfo,
   type VendorInfo,
 } from "@/lib/services/recommendation";
+import { giziPorsiTkpi } from "@/prisma/gizi-menu-tkpi";
+
+it("menjumlahkan data gizi TKPI sesuai berat setiap bahan", () => {
+  expect(giziPorsiTkpi({ AP001: 150, FP041: 100 })).toEqual({
+    estimasi_kalori: 438,
+    estimasi_protein_g: 17.5,
+    estimasi_lemak_g: 10.1,
+    estimasi_karbohidrat_g: 67.2,
+    sumber_gizi: "TKPI 2020",
+  });
+});
 
 // Mock data warung dekat DTETI UGM (-7.7667, 110.3774)
 const mockVendors: VendorInfo[] = [

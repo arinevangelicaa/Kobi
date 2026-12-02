@@ -75,3 +75,26 @@
 | Mie Ayam Bakso Pak Sulis | Bakso | 12000 | | |
 | Mie Ayam Bakso Pak Sulis | Bakso pangsit | 15000 | | |
 | Mie Ayam Bakso Pak Sulis | Es dawet | 5000 | | |
+
+## Estimasi gizi katalog
+
+Enam menu awal memakai [TKPI 2020, Kementerian Kesehatan RI](https://repository.kemkes.go.id/book/668).
+Nilai energi, protein, karbohidrat, dan lemak dihitung dari entri yang sama dengan rumus
+nilai per 100 g × berat bagian yang dimakan ÷ 100. Berat di bawah adalah porsi acuan tim.
+Timbang porsi warung dan perbarui padanan bila resep, minuman, atau pelengkapnya sudah diketahui.
+Kolom karbohidrat dan lemak tetap kosong untuk menu lain sampai ada sumber yang sesuai.
+
+| Menu katalog | Padanan dan berat yang dipakai |
+| --- | --- |
+| Nasi ayam goreng tahu | Nasi AP001 150 g, ayam goreng Sukabumi dada FP032 70 g, tahu goreng CP062 50 g |
+| Mie ayam biasa | Mie ayam AP085 250 g |
+| Paket Geprek (Paha bawah) Kremes + Nasi | Nasi AP001 150 g, paha ayam goreng bertepung FP026 80 g. Sambal dan kremes tambahan belum dihitung. |
+| Susu murni | Susu sapi JR006 200 g |
+| Paket sehat telur dadar | Nasi AP001 150 g dan telur dadar HP001 70 g. Porsi acuan ini mengasumsikan paket berisi nasi. |
+| Nasi ayam teriyaki | Nasi AP001 150 g, ayam teriyaki FP041 100 g |
+
+Nomor halaman cetak TKPI: AP001 di 10, AP085 di 14, CP062 di 28, FP026/FP032/FP041 di 51,
+HP001 di 65, dan JR006 di 67. Pada PDF dari tautan Kemenkes, nomor halaman file lebih besar empat.
+
+Untuk mengisi nilai ini pada katalog yang sudah ada, jalankan `npm run db:deploy` lalu
+`npm run db:seed` terhadap basis data yang dipilih. Migrasi saja menambahkan kolom nullable.

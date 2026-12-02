@@ -32,6 +32,9 @@ export interface MenuItemInfo {
   estimasi_harga: number;
   estimasi_kalori?: number | null;
   estimasi_protein_g?: number | null;
+  estimasi_karbohidrat_g?: number | null;
+  estimasi_lemak_g?: number | null;
+  sumber_gizi?: string | null;
   tersedia: boolean;
 }
 
@@ -59,6 +62,10 @@ export interface RekomendasiMenu {
   nama_menu: string;
   estimasi_harga: number;
   estimasi_protein_g: number | null;
+  estimasi_kalori: number | null;
+  estimasi_karbohidrat_g: number | null;
+  estimasi_lemak_g: number | null;
+  sumber_gizi: string | null;
   jarak_meter: number;
   waktu_tempuh_satu_arah_menit: number;
   total_waktu_dibutuhkan_menit: number;
@@ -311,6 +318,10 @@ export function dapatkanRekomendasiMenu(
       nama_menu: item.menu.nama_menu,
       estimasi_harga: item.menu.estimasi_harga,
       estimasi_protein_g: protein,
+      estimasi_kalori: item.menu.estimasi_kalori ?? null,
+      estimasi_karbohidrat_g: item.menu.estimasi_karbohidrat_g ?? null,
+      estimasi_lemak_g: item.menu.estimasi_lemak_g ?? null,
+      sumber_gizi: item.menu.sumber_gizi ?? null,
       jarak_meter: item.jarakMeter,
       waktu_tempuh_satu_arah_menit: item.waktuTempuhSatuArah,
       total_waktu_dibutuhkan_menit: item.totalWaktu,
