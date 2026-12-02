@@ -99,7 +99,7 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
       </div>
       <dl className="grid gap-1 text-[13px]">
         <div className="flex justify-between gap-2">
-          <dt>Jarak</dt>
+          <dt>{garisLurus ? "Jarak (perkiraan kasar)" : "Jarak"}</dt>
           <dd className="text-right font-semibold">
             {formatJarak(item.jarak_meter)}
             <span className="font-normal"> {garisLurus ? "garis lurus" : "lewat rute"}</span>
