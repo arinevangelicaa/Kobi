@@ -51,7 +51,7 @@ describe("dapatkanEstimasiGizi", () => {
     if (hasil.status !== "berhasil") throw new Error("harus berhasil");
     expect(hasil.estimasi.kalori_estimasi).toBe(520); // dibulatkan
     expect(hasil.estimasi.protein_g).toBe(14.5);
-    expect(hasil.estimasi.model_versi).toBe("amazon.nova-lite-v1:0@prompt-v3-2026-11-30");
+    expect(hasil.estimasi.model_versi).toBe("amazon.nova-lite-v1:0@prompt-v4-2026-12-02");
     expect(hasil.estimasi_harga).toBe(12001); // dibulatkan
     expect(hasil.items).toEqual([{ nama: "nasi putih", porsi: "1 piring" }]);
   });

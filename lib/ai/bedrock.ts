@@ -39,7 +39,7 @@ import { logger } from "@/lib/logger";
  * supaya model_versi yang disimpan di nutrition_estimates tetap bisa
  * ditelusuri ke prompt yang menghasilkannya (docs bagian 9.1).
  */
-const PROMPT_VERSION = "prompt-v3-2026-11-30";
+const PROMPT_VERSION = "prompt-v4-2026-12-02";
 
 /** Batas waktu satu percobaan panggilan (docs bagian 5.3). */
 const TIMEOUT_MS = 10_000;
@@ -65,7 +65,8 @@ Aturan:
 - Input berupa bahasa sehari-hari, kerap tanpa takaran. Perkirakan porsi lazim mahasiswa Indonesia bila takaran tidak disebutkan.
 - Kenali penamaan lokal seperti "nasi kucing", "gudeg", "es teh tawar", "indomie telur", dan sejenisnya.
 - Bila isi penanda bukan deskripsi makanan, atau makanan tidak dikenali atau terlalu samar, tetap berikan estimasi kasar tapi kembalikan tingkat_keyakinan rendah (di bawah 0.4). Jangan mengarang angka presisi tanpa dasar.
-- Berikan hasil HANYA lewat alat yang disediakan, sesuai skemanya, tanpa teks penjelasan tambahan.`;
+- Berikan hasil HANYA lewat alat yang disediakan, sesuai skemanya, tanpa teks penjelasan tambahan.
+- WAJIB mengisi SEMUA delapan kolom pada alat: items, kalori_estimasi, protein_g, karbohidrat_g, lemak_g, zat_besi_mg, estimasi_harga, tingkat_keyakinan. Jangan hanya mengisi items. Semua angka adalah perkiraan untuk seluruh porsi yang dimakan; jangan dikosongkan atau dilewati.`;
 
 const RESPONSE_SCHEMA = {
   type: "object",
@@ -82,6 +83,7 @@ const RESPONSE_SCHEMA = {
   ],
   properties: {
     items: {
+      description: "Daftar makanan atau minuman yang disebut, tiap item dengan nama dan porsi.",
       type: "array",
       items: {
         type: "object",
@@ -93,13 +95,13 @@ const RESPONSE_SCHEMA = {
         },
       },
     },
-    kalori_estimasi: { type: "integer" },
-    protein_g: { type: "number" },
-    karbohidrat_g: { type: "number" },
-    lemak_g: { type: "number" },
-    zat_besi_mg: { type: "number" },
-    estimasi_harga: { type: "integer" },
-    tingkat_keyakinan: { type: "number" },
+    kalori_estimasi: { type: "integer", description: "Total kalori seluruh porsi, dalam kkal (bilangan bulat)." },
+    protein_g: { type: "number", description: "Total protein seluruh porsi, dalam gram." },
+    karbohidrat_g: { type: "number", description: "Total karbohidrat seluruh porsi, dalam gram." },
+    lemak_g: { type: "number", description: "Total lemak seluruh porsi, dalam gram." },
+    zat_besi_mg: { type: "number", description: "Total zat besi seluruh porsi, dalam miligram." },
+    estimasi_harga: { type: "integer", description: "Perkiraan harga seluruh porsi di warung mahasiswa, dalam rupiah (bilangan bulat)." },
+    tingkat_keyakinan: { type: "number", description: "Keyakinan estimasi dari 0 sampai 1; di bawah 0.4 bila makanan samar." },
   },
 } as const;
 

@@ -139,6 +139,25 @@ describe("estimasiGiziDariTeks", () => {
     expect(spec.inputSchema.json.required).toContain("kalori_estimasi");
     expect(spec.inputSchema.json.additionalProperties).toBe(false);
   });
+
+  // Nova Lite mengisi hanya `items` dan melewatkan semua angka bila prompt tidak
+  // menegaskan kolom wajib (eval live 2026-12-02: 0 dari 39 estimasi berhasil).
+  it("menyuruh model mengisi semua kolom wajib dan menjelaskan tiap kolom di skema", async () => {
+    setEnvLengkap();
+    const fetchMock = vi.fn().mockResolvedValue(buatResponChat(CONTOH_VALID));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await estimasiGiziDariTeks("nasi goreng telur");
+
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    const skema = body.toolConfig.tools[0].toolSpec.inputSchema.json;
+    expect(skema.required.length).toBeGreaterThan(0);
+    for (const kolom of skema.required) {
+      expect(body.system[0].text).toContain(kolom);
+      expect(skema.properties[kolom].description, `deskripsi kolom ${kolom}`).toBeTruthy();
+    }
+    expect(body.system[0].text).toMatch(/WAJIB mengisi SEMUA/);
+  });
 });
 
 describe("estimasiGiziDariTeks: parameter panggilan", () => {
@@ -408,7 +427,7 @@ describe("namaModelVersi", () => {
 
   it("menggabungkan ID model dengan versi prompt", () => {
     process.env.BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0";
-    expect(namaModelVersi()).toBe("amazon.nova-lite-v1:0@prompt-v3-2026-11-30");
+    expect(namaModelVersi()).toBe("amazon.nova-lite-v1:0@prompt-v4-2026-12-02");
   });
 
   it("punya fallback saat ID model belum diset", () => {
