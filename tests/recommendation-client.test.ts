@@ -69,6 +69,28 @@ describe("mintaRekomendasi", () => {
     expect((await mintaRekomendasi(input)).rekomendasi).toEqual([tersimpan, belumTersimpan]);
   });
 
+  it("mengizinkan permintaan tanpa sela_waktu_menit dan membaca info jadwal kuliah", async () => {
+    const fetchMock = stubFetch(
+      Response.json({
+        success: true,
+        count: 1,
+        sela_waktu_menit: 75,
+        sumber_sela: "jadwal_kuliah",
+        kelas_berikutnya: { mata_kuliah: "Basis Data", jam_mulai: "11:15" },
+        recommendations: [item],
+      }),
+    );
+    const hasil = await mintaRekomendasi({ latitude: input.latitude, longitude: input.longitude, batas_anggaran: 20000 });
+    expect(hasil).toEqual({
+      rekomendasi: [item],
+      sela_waktu_menit: 75,
+      sumber_sela: "jadwal_kuliah",
+      kelas_berikutnya: { mata_kuliah: "Basis Data", jam_mulai: "11:15" },
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("sela_waktu_menit");
+  });
+
   it("menolak masukan tidak valid tanpa memanggil jaringan", async () => {
     const fetchMock = stubFetch(Response.json({}));
     const galat = await galatDari(mintaRekomendasi({ ...input, batas_anggaran: 500 }));

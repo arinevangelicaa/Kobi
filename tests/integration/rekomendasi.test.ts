@@ -248,4 +248,43 @@ describe("POST /api/recommendations (jarak Haversine)", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
   });
+
+  it("membaca sela waktu dari class_schedules saat sela_waktu_menit dikosongkan", async () => {
+    const user = await buatUser();
+    masukSebagai(user.id);
+    await siapkanKatalog();
+
+    // WAKTU = 2026-11-21T05:00:00.000Z = Sabtu (hari 6) pukul 12:00 WIB.
+    await prisma.classSchedule.create({
+      data: {
+        user_id: user.id,
+        mata_kuliah: "Praktikum",
+        hari: 6,
+        jam_mulai: new Date("1970-01-01T13:15:00.000Z"),
+        jam_selesai: new Date("1970-01-01T15:00:00.000Z"),
+      },
+    });
+
+    const res = await rekomendasiPost(
+      post("/api/recommendations", {
+        ...POSISI,
+        batas_anggaran: 20000,
+        waktu: WAKTU,
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const badan = await res.json();
+    expect(badan).toMatchObject({
+      success: true,
+      sela_waktu_menit: 75,
+      sumber_sela: "jadwal_kuliah",
+      kelas_berikutnya: { mata_kuliah: "Praktikum", jam_mulai: "13:15" },
+    });
+    const tersimpan = await prisma.recommendation.findMany({ where: { user_id: user.id } });
+    expect(tersimpan.length).toBeGreaterThan(0);
+    for (const row of tersimpan) {
+      expect(row.sela_waktu_menit).toBe(75);
+    }
+  });
 });
