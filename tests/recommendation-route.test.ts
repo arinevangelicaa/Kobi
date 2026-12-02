@@ -128,3 +128,51 @@ describe("RecommendationScreen opsi jadwal kuliah", () => {
     expect(html).toContain('value="jadwal"');
   });
 });
+
+describe("Alasan rekomendasi menu", () => {
+  const giziTerisi = {
+    target: { protein_g: 60 },
+    target_perkiraan: false,
+    kesenjangan: [{ zat: "protein_g", kurang: 30 }],
+    jumlah_catatan: 1,
+    jumlah_tanpa_estimasi: 0,
+    jumlah_keyakinan_rendah: 0,
+  };
+
+  it("menjelaskan kontribusi protein jika ada target dan catatan yang mendukung", async () => {
+    dapatkanGiziHarian.mockResolvedValue(giziTerisi);
+    const res = await postRekomendasi({ sela_waktu_menit: 45 });
+    expect(await res.json()).toMatchObject({
+      recommendations: [{
+        estimasi_protein_g: 15,
+        alasan: "Membantu memenuhi target protein hari ini. Estimasi 15 g per porsi.",
+      }],
+    });
+  });
+
+  it.each([
+    { target_perkiraan: true },
+    { jumlah_catatan: 0 },
+    { jumlah_tanpa_estimasi: 1 },
+    { jumlah_keyakinan_rendah: 1 },
+    { kesenjangan: [{ zat: "protein_g", kurang: 0 }] },
+  ])("memberi alasan umum saat klaim kebutuhan protein tidak didukung (%j)", async (perubahan) => {
+    dapatkanGiziHarian.mockResolvedValue({ ...giziTerisi, ...perubahan });
+    const res = await postRekomendasi({ sela_waktu_menit: 45 });
+    expect(await res.json()).toMatchObject({
+      recommendations: [{ estimasi_protein_g: 15, alasan: "Sesuai anggaran dan sela waktumu." }],
+    });
+  });
+
+  it.each([
+    { protein: null, alasan: "Data protein belum tersedia." },
+    { protein: 0, alasan: "Sesuai anggaran dan sela waktumu." },
+  ])("membedakan data protein kosong dengan 0 g (%j)", async ({ protein, alasan }) => {
+    dapatkanGiziHarian.mockResolvedValue(giziTerisi);
+    const [warung] = await vendorFindMany();
+    warung.menu_items[0].estimasi_protein_g = protein;
+
+    const res = await postRekomendasi({ sela_waktu_menit: 45 });
+    expect(await res.json()).toMatchObject({ recommendations: [{ estimasi_protein_g: protein, alasan }] });
+  });
+});

@@ -62,6 +62,12 @@ describe("mintaRekomendasi", () => {
     expect((await mintaRekomendasi(input)).rekomendasi).toEqual([]);
   });
 
+  it("menerima hasil tanpa data protein", async () => {
+    const tanpaProtein = { ...item, estimasi_protein_g: null, alasan: "Data protein belum tersedia." };
+    stubFetch(Response.json({ success: true, recommendations: [tanpaProtein] }));
+    expect((await mintaRekomendasi(input)).rekomendasi).toEqual([tanpaProtein]);
+  });
+
   it("menerima ID riwayat yang tersimpan dan hasil yang belum tersimpan", async () => {
     const tersimpan = { ...item, rekomendasi_id: rekomendasiId };
     const belumTersimpan = { ...item, rekomendasi_id: null };

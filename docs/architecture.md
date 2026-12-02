@@ -552,6 +552,8 @@ Tahapan berurutan, dari yang paling murah secara komputasi:
 6. **Beri skor.** Setiap menu dinilai atas tiga hal: seberapa besar menutup gap gizi terbesar, sisa anggaran setelah membeli, dan kedekatan lokasi. Bobot ditulis eksplisit sebagai konstanta di `lib/services/recommendation.ts` supaya mudah disetel saat uji coba.
 7. **Kembalikan** tiga sampai lima menu teratas dan simpan ke `recommendations`.
 
+Respons mengirim `estimasi_protein_g: null` jika katalog belum memiliki data protein. Menu tersebut tidak mendapat poin protein. Alasan personal hanya tampil ketika target gizi berasal dari profil yang lengkap, ada catatan harian dengan estimasi yang memadai, dan target protein masih belum terpenuhi.
+
 Sela waktu antar kuliah dibaca dari `class_schedules` bila pengguna tidak mengisi manual.
 
 ## 12. Keamanan dan Privasi
