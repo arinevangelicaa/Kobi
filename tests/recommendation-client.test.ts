@@ -68,6 +68,18 @@ describe("mintaRekomendasi", () => {
     expect((await mintaRekomendasi(input)).rekomendasi).toEqual([tanpaProtein]);
   });
 
+  it("mempertahankan nol dan null dari data gizi katalog", async () => {
+    const dataGizi = {
+      ...item,
+      estimasi_kalori: 400,
+      estimasi_karbohidrat_g: null,
+      estimasi_lemak_g: 0,
+      sumber_gizi: "TKPI 2020",
+    };
+    stubFetch(Response.json({ success: true, recommendations: [dataGizi] }));
+    expect((await mintaRekomendasi(input)).rekomendasi).toEqual([dataGizi]);
+  });
+
   it("menerima ID riwayat yang tersimpan dan hasil yang belum tersimpan", async () => {
     const tersimpan = { ...item, rekomendasi_id: rekomendasiId };
     const belumTersimpan = { ...item, rekomendasi_id: null };

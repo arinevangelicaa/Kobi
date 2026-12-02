@@ -8,6 +8,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
 import { jamStrKeDate } from "../lib/db-time";
+import { giziPorsiTkpi } from "./gizi-menu-tkpi";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -21,6 +22,9 @@ interface MenuSeed {
   estimasi_harga: number;
   estimasi_kalori: number;
   estimasi_protein_g: number;
+  estimasi_karbohidrat_g?: number;
+  estimasi_lemak_g?: number;
+  sumber_gizi?: string;
 }
 
 interface WarungSeed {
@@ -58,7 +62,7 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "16:55",
     menus: [
-      { nama_menu: "Nasi ayam goreng tahu", estimasi_harga: 18000, estimasi_kalori: 550, estimasi_protein_g: 26 },
+      { nama_menu: "Nasi ayam goreng tahu", estimasi_harga: 18000, ...giziPorsiTkpi({ AP001: 150, FP032: 70, CP062: 50 }) },
       { nama_menu: "Nasi lele goreng", estimasi_harga: 16000, estimasi_kalori: 480, estimasi_protein_g: 22 },
       { nama_menu: "Es jeruk", estimasi_harga: 5000, estimasi_kalori: 90, estimasi_protein_g: 0.5 },
     ],
@@ -86,7 +90,7 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "19:00",
     menus: [
-      { nama_menu: "Mie ayam biasa", estimasi_harga: 11000, estimasi_kalori: 420, estimasi_protein_g: 16 },
+      { nama_menu: "Mie ayam biasa", estimasi_harga: 11000, ...giziPorsiTkpi({ AP085: 250 }) },
       { nama_menu: "Kwetiaw pangsit", estimasi_harga: 15000, estimasi_kalori: 450, estimasi_protein_g: 15 },
       { nama_menu: "Air es", estimasi_harga: 1500, estimasi_kalori: 0, estimasi_protein_g: 0 },
     ],
@@ -100,9 +104,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "21:00",
     menus: [
-      { nama_menu: "Paket Geprek (Paha bawah) Kremes + Nasi", estimasi_harga: 16000, estimasi_kalori: 580, estimasi_protein_g: 25 },
+      { nama_menu: "Paket Geprek (Paha bawah) Kremes + Nasi", estimasi_harga: 16000, ...giziPorsiTkpi({ AP001: 150, FP026: 80 }) },
       { nama_menu: "Paket Geprek (Sayap) Mozarella + Nasi", estimasi_harga: 18000, estimasi_kalori: 610, estimasi_protein_g: 27 },
-      { nama_menu: "Susu murni", estimasi_harga: 10000, estimasi_kalori: 130, estimasi_protein_g: 7 },
+      { nama_menu: "Susu murni", estimasi_harga: 10000, ...giziPorsiTkpi({ JR006: 200 }) },
     ],
   },
   {
@@ -240,7 +244,7 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "08:00",
     jam_tutup: "22:00",
     menus: [
-      { nama_menu: "Paket sehat telur dadar", estimasi_harga: 13000, estimasi_kalori: 430, estimasi_protein_g: 14 },
+      { nama_menu: "Paket sehat telur dadar", estimasi_harga: 13000, ...giziPorsiTkpi({ AP001: 150, HP001: 70 }) },
       { nama_menu: "Paket sehat crispy jamur", estimasi_harga: 15500, estimasi_kalori: 380, estimasi_protein_g: 8 },
       { nama_menu: "Jus mangga", estimasi_harga: 12000, estimasi_kalori: 140, estimasi_protein_g: 1 },
     ],
@@ -254,7 +258,7 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "06:30",
     jam_tutup: "19:00",
     menus: [
-      { nama_menu: "Nasi ayam teriyaki", estimasi_harga: 14000, estimasi_kalori: 530, estimasi_protein_g: 25 },
+      { nama_menu: "Nasi ayam teriyaki", estimasi_harga: 14000, ...giziPorsiTkpi({ AP001: 150, FP041: 100 }) },
       { nama_menu: "Nasi gurame asam manis", estimasi_harga: 19000, estimasi_kalori: 520, estimasi_protein_g: 24 },
       { nama_menu: "Es Dancow", estimasi_harga: 8000, estimasi_kalori: 140, estimasi_protein_g: 5 },
     ],
@@ -321,6 +325,13 @@ async function main() {
 
     // Seeding menu items untuk vendor ini
     for (const menuData of dataWarung.menus) {
+      const giziMenu = {
+        estimasi_kalori: menuData.estimasi_kalori,
+        estimasi_protein_g: menuData.estimasi_protein_g,
+        estimasi_karbohidrat_g: menuData.estimasi_karbohidrat_g,
+        estimasi_lemak_g: menuData.estimasi_lemak_g,
+        sumber_gizi: menuData.sumber_gizi,
+      };
       const existingMenu = await prisma.menuItem.findFirst({
         where: {
           vendor_id: vendor.id,
@@ -334,8 +345,7 @@ async function main() {
             vendor_id: vendor.id,
             nama_menu: menuData.nama_menu,
             estimasi_harga: menuData.estimasi_harga,
-            estimasi_kalori: menuData.estimasi_kalori,
-            estimasi_protein_g: menuData.estimasi_protein_g,
+            ...giziMenu,
             tersedia: true,
           },
         });
@@ -346,8 +356,9 @@ async function main() {
           where: { id: existingMenu.id },
           data: {
             estimasi_harga: menuData.estimasi_harga,
-            estimasi_kalori: menuData.estimasi_kalori,
-            estimasi_protein_g: menuData.estimasi_protein_g,
+            ...(existingMenu.sumber_gizi && existingMenu.sumber_gizi !== menuData.sumber_gizi
+              ? {}
+              : giziMenu),
             tersedia: true,
           },
         });

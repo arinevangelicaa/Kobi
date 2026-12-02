@@ -17,6 +17,7 @@ import {
 import { recommendationQuerySchema } from "@/lib/validation/recommendation";
 
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const angkaGizi = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
 const ANGGARAN_AWAL = "20000";
 const PILIHAN_ANGGARAN = [10000, 15000, 20000, 30000];
@@ -70,6 +71,12 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
   const menyimpan = pilihan === "menyimpan";
   const dipilih = pilihan === "dipilih";
   const garisLurus = item.sumber_jarak === "estimasi";
+  const gizi = [
+    { label: "Karbohidrat", nilai: item.estimasi_karbohidrat_g, satuan: "g" },
+    { label: "Protein", nilai: item.estimasi_protein_g, satuan: "g" },
+    { label: "Lemak", nilai: item.estimasi_lemak_g, satuan: "g" },
+    { label: "Energi", nilai: item.estimasi_kalori, satuan: "kkal" },
+  ];
 
   async function simpanPilihan() {
     if (!item.rekomendasi_id || menyimpan || dipilih) return;
@@ -109,6 +116,24 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           <dd className="text-right font-semibold">± {Math.round(item.total_waktu_dibutuhkan_menit)} menit</dd>
         </div>
       </dl>
+      {gizi.some(({ nilai }) => nilai != null) && (
+        <div className="rounded-xl border border-green/15 p-2.5 text-[13px]">
+          <p className="font-semibold">
+            {item.sumber_gizi ? `Per porsi acuan · ${item.sumber_gizi}` : "Estimasi gizi per porsi"}
+          </p>
+          <dl className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
+            {gizi.map(({ label, nilai, satuan }) => (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-1" key={label}>
+                <dt>{label}</dt>
+                <dd className="font-semibold">
+                  {nilai == null ? <><span aria-hidden="true">—</span><span className="sr-only">Belum tersedia</span></>
+                    : `${angkaGizi.format(nilai)} ${satuan}`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       <p className="rounded-xl bg-green-light px-2 py-1.5 text-[13px]">
         {item.alasan}
       </p>
