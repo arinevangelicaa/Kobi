@@ -5,8 +5,8 @@
 > 22/80/443; `setup-server.sh` (setelah perbaikan SIGPIPE); `deploy.sh` (build,
 > migrasi, aplikasi dan Caddy sehat); sertifikat Let's Encrypt otomatis untuk
 > nama `<ip-dengan-strip>.sslip.io`; seed 17 warung dan 51 menu; Amazon Nova Lite
-> dari ap-southeast-1 lewat kunci API jangka panjang (`toolChoice: any` bekerja,
-> 36 dari 39 baris evaluasi berhasil pada percobaan pertama). Belum diuji: workflow
+> dari ap-southeast-1 lewat kunci API jangka panjang (`toolChoice: any` bekerja;
+> hasil `npm run eval:estimasi` ada di deskripsi PR #100). Belum diuji: workflow
 > `deploy.yml` lewat GitHub Actions, pencadangan, dan pemulihan dari cadangan.
 
 ## Rancangan
