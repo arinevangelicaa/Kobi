@@ -36,7 +36,9 @@ fi
 # Firewall mesin: hanya SSH, HTTP, HTTPS. (Firewall Lightsail/security group
 # tetap perlu dibatasi dengan cara yang sama di konsol AWS.)
 # Port sshd sebenarnya (bukan asumsi 22) supaya `ufw enable` tidak mengunci SSH.
-PORT_SSH="$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')"
+# awk tidak boleh `exit` lebih awal: sshd menerima SIGPIPE, lalu pipefail + set -e
+# menghentikan skrip sebelum ufw aktif.
+PORT_SSH="$(sshd -T 2>/dev/null | awk '/^port /{p=$2} END{print p}')"
 ufw allow "${PORT_SSH:-22}/tcp"
 ufw allow 80/tcp
 ufw allow 443/tcp
