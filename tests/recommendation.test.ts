@@ -11,6 +11,22 @@ import {
   type VendorInfo,
 } from "@/lib/services/recommendation";
 import { giziPorsiTkpi } from "@/prisma/gizi-menu-tkpi";
+import { giziPorsiUmum } from "@/prisma/gizi-menu-umum";
+
+it("memperkirakan karbohidrat dari sisa energi dan menandai sumbernya", () => {
+  expect(giziPorsiUmum(450, 9, 16)).toEqual({
+    estimasi_kalori: 450,
+    estimasi_protein_g: 9,
+    estimasi_lemak_g: 16,
+    estimasi_karbohidrat_g: 68,
+    sumber_gizi: "Perkiraan umum",
+  });
+});
+
+it("mempertahankan nol untuk air dan menolak takaran yang melebihi energi", () => {
+  expect(giziPorsiUmum(0, 0, 0)).toMatchObject({ estimasi_karbohidrat_g: 0, estimasi_lemak_g: 0 });
+  expect(() => giziPorsiUmum(50, 10, 10)).toThrow(RangeError);
+});
 
 it("menjumlahkan data gizi TKPI sesuai berat setiap bahan", () => {
   expect(giziPorsiTkpi({ AP001: 150, FP041: 100 })).toEqual({

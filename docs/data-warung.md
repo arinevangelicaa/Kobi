@@ -82,7 +82,6 @@ Enam menu awal memakai [TKPI 2020, Kementerian Kesehatan RI](https://repository.
 Nilai energi, protein, karbohidrat, dan lemak dihitung dari entri yang sama dengan rumus
 nilai per 100 g × berat bagian yang dimakan ÷ 100. Berat di bawah adalah porsi acuan tim.
 Timbang porsi warung dan perbarui padanan bila resep, minuman, atau pelengkapnya sudah diketahui.
-Kolom karbohidrat dan lemak tetap kosong untuk menu lain sampai ada sumber yang sesuai.
 
 | Menu katalog | Padanan dan berat yang dipakai |
 | --- | --- |
@@ -96,5 +95,20 @@ Kolom karbohidrat dan lemak tetap kosong untuk menu lain sampai ada sumber yang 
 Nomor halaman cetak TKPI: AP001 di 10, AP085 di 14, CP062 di 28, FP026/FP032/FP041 di 51,
 HP001 di 65, dan JR006 di 67. Pada PDF dari tautan Kemenkes, nomor halaman file lebih besar empat.
 
-Untuk mengisi nilai ini pada katalog yang sudah ada, jalankan `npm run db:deploy` lalu
-`npm run db:seed` terhadap basis data yang dipilih. Migrasi saja menambahkan kolom nullable.
+### Perkiraan umum
+
+Untuk 45 menu lainnya, energi dan protein memakai perkiraan awal katalog. Lemak
+diperkirakan per porsi berdasarkan bahan dan cara masak. Sebagai contoh, perkiraan
+lemak nasi goreng biasa adalah 16 g, paket ayam goreng crispy 23 g, dan minuman
+manis berbasis air 0 g. Minuman dengan susu atau santan memakai perkiraan terpisah.
+Angka ini mengikuti asumsi porsi dan resep umum; takaran dari warung atau label
+produk bisa dipakai untuk memperbaruinya.
+
+Karbohidrat diperkirakan dari sisa energi setelah dikurangi energi dari protein
+dan lemak, lalu dibulatkan ke gram terdekat. Kobi memakai pendekatan faktor Atwater
+umum 4 kkal/g untuk protein dan karbohidrat serta 9 kkal/g untuk lemak. Kartu menu
+menampilkan label **Perkiraan umum** untuk hasil perhitungan ini.
+[Acuan FAO tentang faktor konversi energi](https://www.fao.org/4/Y5022E/y5022e04.htm)
+
+Untuk mengisi nilai ini pada katalog yang sudah ada, jalankan `npm run db:deploy` jika
+migrasi kolom gizi belum diterapkan, lalu `npm run db:seed`.

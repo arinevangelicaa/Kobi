@@ -9,6 +9,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
 import { jamStrKeDate } from "../lib/db-time";
 import { giziPorsiTkpi } from "./gizi-menu-tkpi";
+import { giziPorsiUmum } from "./gizi-menu-umum";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -22,9 +23,9 @@ interface MenuSeed {
   estimasi_harga: number;
   estimasi_kalori: number;
   estimasi_protein_g: number;
-  estimasi_karbohidrat_g?: number;
-  estimasi_lemak_g?: number;
-  sumber_gizi?: string;
+  estimasi_karbohidrat_g: number;
+  estimasi_lemak_g: number;
+  sumber_gizi: string;
 }
 
 interface WarungSeed {
@@ -48,9 +49,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "00:00",
     jam_tutup: "23:59",
     menus: [
-      { nama_menu: "Orak arik telor", estimasi_harga: 8000, estimasi_kalori: 280, estimasi_protein_g: 12 },
-      { nama_menu: "Nasi goreng", estimasi_harga: 10000, estimasi_kalori: 450, estimasi_protein_g: 9 },
-      { nama_menu: "Susu", estimasi_harga: 3000, estimasi_kalori: 120, estimasi_protein_g: 6 },
+      { nama_menu: "Orak arik telor", estimasi_harga: 8000, ...giziPorsiUmum(280, 12, 25) },
+      { nama_menu: "Nasi goreng", estimasi_harga: 10000, ...giziPorsiUmum(450, 9, 16) },
+      { nama_menu: "Susu", estimasi_harga: 3000, ...giziPorsiUmum(120, 6, 7) },
     ],
   },
   {
@@ -63,8 +64,8 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_tutup: "16:55",
     menus: [
       { nama_menu: "Nasi ayam goreng tahu", estimasi_harga: 18000, ...giziPorsiTkpi({ AP001: 150, FP032: 70, CP062: 50 }) },
-      { nama_menu: "Nasi lele goreng", estimasi_harga: 16000, estimasi_kalori: 480, estimasi_protein_g: 22 },
-      { nama_menu: "Es jeruk", estimasi_harga: 5000, estimasi_kalori: 90, estimasi_protein_g: 0.5 },
+      { nama_menu: "Nasi lele goreng", estimasi_harga: 16000, ...giziPorsiUmum(480, 22, 18) },
+      { nama_menu: "Es jeruk", estimasi_harga: 5000, ...giziPorsiUmum(90, 0.5, 0) },
     ],
   },
   {
@@ -76,9 +77,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "10:30",
     jam_tutup: "21:00",
     menus: [
-      { nama_menu: "Pak Tila (nasi, ati ampela, tempe, kobis/terong, es teh)", estimasi_harga: 21000, estimasi_kalori: 520, estimasi_protein_g: 24 },
-      { nama_menu: "Pak Yam (nasi, ayam, telur, kobis/terong, es teh)", estimasi_harga: 23000, estimasi_kalori: 620, estimasi_protein_g: 30 },
-      { nama_menu: "Milo", estimasi_harga: 5000, estimasi_kalori: 130, estimasi_protein_g: 3 },
+      { nama_menu: "Pak Tila (nasi, ati ampela, tempe, kobis/terong, es teh)", estimasi_harga: 21000, ...giziPorsiUmum(520, 24, 19) },
+      { nama_menu: "Pak Yam (nasi, ayam, telur, kobis/terong, es teh)", estimasi_harga: 23000, ...giziPorsiUmum(620, 30, 23) },
+      { nama_menu: "Milo", estimasi_harga: 5000, ...giziPorsiUmum(130, 3, 3) },
     ],
   },
   {
@@ -91,8 +92,8 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_tutup: "19:00",
     menus: [
       { nama_menu: "Mie ayam biasa", estimasi_harga: 11000, ...giziPorsiTkpi({ AP085: 250 }) },
-      { nama_menu: "Kwetiaw pangsit", estimasi_harga: 15000, estimasi_kalori: 450, estimasi_protein_g: 15 },
-      { nama_menu: "Air es", estimasi_harga: 1500, estimasi_kalori: 0, estimasi_protein_g: 0 },
+      { nama_menu: "Kwetiaw pangsit", estimasi_harga: 15000, ...giziPorsiUmum(450, 15, 16) },
+      { nama_menu: "Air es", estimasi_harga: 1500, ...giziPorsiUmum(0, 0, 0) },
     ],
   },
   {
@@ -105,7 +106,7 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_tutup: "21:00",
     menus: [
       { nama_menu: "Paket Geprek (Paha bawah) Kremes + Nasi", estimasi_harga: 16000, ...giziPorsiTkpi({ AP001: 150, FP026: 80 }) },
-      { nama_menu: "Paket Geprek (Sayap) Mozarella + Nasi", estimasi_harga: 18000, estimasi_kalori: 610, estimasi_protein_g: 27 },
+      { nama_menu: "Paket Geprek (Sayap) Mozarella + Nasi", estimasi_harga: 18000, ...giziPorsiUmum(610, 27, 26) },
       { nama_menu: "Susu murni", estimasi_harga: 10000, ...giziPorsiTkpi({ JR006: 200 }) },
     ],
   },
@@ -118,9 +119,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "06:30",
     jam_tutup: "20:00",
     menus: [
-      { nama_menu: "Nasi pecel", estimasi_harga: 20000, estimasi_kalori: 380, estimasi_protein_g: 10 },
-      { nama_menu: "Mendoan", estimasi_harga: 3000, estimasi_kalori: 180, estimasi_protein_g: 7 },
-      { nama_menu: "Teh tawar", estimasi_harga: 2000, estimasi_kalori: 0, estimasi_protein_g: 0 },
+      { nama_menu: "Nasi pecel", estimasi_harga: 20000, ...giziPorsiUmum(380, 10, 12) },
+      { nama_menu: "Mendoan", estimasi_harga: 3000, ...giziPorsiUmum(180, 7, 10) },
+      { nama_menu: "Teh tawar", estimasi_harga: 2000, ...giziPorsiUmum(0, 0, 0) },
     ],
   },
   {
@@ -132,9 +133,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "08:00",
     jam_tutup: "20:00",
     menus: [
-      { nama_menu: "Nag Ori", estimasi_harga: 13000, estimasi_kalori: 540, estimasi_protein_g: 24 },
-      { nama_menu: "Nag Sambalado", estimasi_harga: 15000, estimasi_kalori: 550, estimasi_protein_g: 24 },
-      { nama_menu: "Nutrisari", estimasi_harga: 3000, estimasi_kalori: 80, estimasi_protein_g: 0 },
+      { nama_menu: "Nag Ori", estimasi_harga: 13000, ...giziPorsiUmum(540, 24, 19) },
+      { nama_menu: "Nag Sambalado", estimasi_harga: 15000, ...giziPorsiUmum(550, 24, 21) },
+      { nama_menu: "Nutrisari", estimasi_harga: 3000, ...giziPorsiUmum(80, 0, 0) },
     ],
   },
   {
@@ -146,9 +147,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "21:00",
     menus: [
-      { nama_menu: "Paket Teh (Dada)", estimasi_harga: 15000, estimasi_kalori: 560, estimasi_protein_g: 30 },
-      { nama_menu: "Paket Teh (Paha atas)", estimasi_harga: 15000, estimasi_kalori: 580, estimasi_protein_g: 27 },
-      { nama_menu: "Soft drink", estimasi_harga: 4000, estimasi_kalori: 140, estimasi_protein_g: 0 },
+      { nama_menu: "Paket Teh (Dada)", estimasi_harga: 15000, ...giziPorsiUmum(560, 30, 19) },
+      { nama_menu: "Paket Teh (Paha atas)", estimasi_harga: 15000, ...giziPorsiUmum(580, 27, 23) },
+      { nama_menu: "Soft drink", estimasi_harga: 4000, ...giziPorsiUmum(140, 0, 0) },
     ],
   },
   {
@@ -160,9 +161,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "16:30",
     menus: [
-      { nama_menu: "Yammie Gurih", estimasi_harga: 12000, estimasi_kalori: 390, estimasi_protein_g: 14 },
-      { nama_menu: "Nasi Sop Bakso", estimasi_harga: 12000, estimasi_kalori: 410, estimasi_protein_g: 18 },
-      { nama_menu: "Lemon tea", estimasi_harga: 5000, estimasi_kalori: 90, estimasi_protein_g: 0 },
+      { nama_menu: "Yammie Gurih", estimasi_harga: 12000, ...giziPorsiUmum(390, 14, 13) },
+      { nama_menu: "Nasi Sop Bakso", estimasi_harga: 12000, ...giziPorsiUmum(410, 18, 12) },
+      { nama_menu: "Lemon tea", estimasi_harga: 5000, ...giziPorsiUmum(90, 0, 0) },
     ],
   },
   {
@@ -174,9 +175,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "10:00",
     jam_tutup: "21:00",
     menus: [
-      { nama_menu: "Nasi daun jeruk + Ayam bawang putih", estimasi_harga: 18000, estimasi_kalori: 560, estimasi_protein_g: 28 },
-      { nama_menu: "Nasi ayam rica bumbu kalimantan", estimasi_harga: 18000, estimasi_kalori: 570, estimasi_protein_g: 27 },
-      { nama_menu: "Air es", estimasi_harga: 1000, estimasi_kalori: 0, estimasi_protein_g: 0 },
+      { nama_menu: "Nasi daun jeruk + Ayam bawang putih", estimasi_harga: 18000, ...giziPorsiUmum(560, 28, 20) },
+      { nama_menu: "Nasi ayam rica bumbu kalimantan", estimasi_harga: 18000, ...giziPorsiUmum(570, 27, 21) },
+      { nama_menu: "Air es", estimasi_harga: 1000, ...giziPorsiUmum(0, 0, 0) },
     ],
   },
   {
@@ -188,9 +189,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "08:00",
     jam_tutup: "21:00",
     menus: [
-      { nama_menu: "Paket ayam bakar", estimasi_harga: 22500, estimasi_kalori: 550, estimasi_protein_g: 28 },
-      { nama_menu: "Paket telur goreng", estimasi_harga: 14000, estimasi_kalori: 420, estimasi_protein_g: 14 },
-      { nama_menu: "Ovaltine", estimasi_harga: 4000, estimasi_kalori: 120, estimasi_protein_g: 2 },
+      { nama_menu: "Paket ayam bakar", estimasi_harga: 22500, ...giziPorsiUmum(550, 28, 18) },
+      { nama_menu: "Paket telur goreng", estimasi_harga: 14000, ...giziPorsiUmum(420, 14, 15) },
+      { nama_menu: "Ovaltine", estimasi_harga: 4000, ...giziPorsiUmum(120, 2, 2) },
     ],
   },
   {
@@ -202,9 +203,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "07:00",
     jam_tutup: "22:00",
     menus: [
-      { nama_menu: "Nasi, sayur, ayam goreng crispy", estimasi_harga: 13000, estimasi_kalori: 580, estimasi_protein_g: 26 },
-      { nama_menu: "Nasi, sayur, ayam rendang", estimasi_harga: 13000, estimasi_kalori: 600, estimasi_protein_g: 28 },
-      { nama_menu: "Sup buah", estimasi_harga: 8000, estimasi_kalori: 210, estimasi_protein_g: 2 },
+      { nama_menu: "Nasi, sayur, ayam goreng crispy", estimasi_harga: 13000, ...giziPorsiUmum(580, 26, 23) },
+      { nama_menu: "Nasi, sayur, ayam rendang", estimasi_harga: 13000, ...giziPorsiUmum(600, 28, 27) },
+      { nama_menu: "Sup buah", estimasi_harga: 8000, ...giziPorsiUmum(210, 2, 3) },
     ],
   },
   {
@@ -216,9 +217,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "09:00",
     jam_tutup: "23:00",
     menus: [
-      { nama_menu: "Paket plus fillet ikan + es teh", estimasi_harga: 15000, estimasi_kalori: 490, estimasi_protein_g: 22 },
-      { nama_menu: "Paket cumi tepung + es teh", estimasi_harga: 16000, estimasi_kalori: 520, estimasi_protein_g: 20 },
-      { nama_menu: "Jus melon", estimasi_harga: 6000, estimasi_kalori: 110, estimasi_protein_g: 1 },
+      { nama_menu: "Paket plus fillet ikan + es teh", estimasi_harga: 15000, ...giziPorsiUmum(490, 22, 16) },
+      { nama_menu: "Paket cumi tepung + es teh", estimasi_harga: 16000, ...giziPorsiUmum(520, 20, 20) },
+      { nama_menu: "Jus melon", estimasi_harga: 6000, ...giziPorsiUmum(110, 1, 0) },
     ],
   },
   {
@@ -230,9 +231,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "07:00",
     jam_tutup: "23:59",
     menus: [
-      { nama_menu: "Magelangan biasa", estimasi_harga: 13000, estimasi_kalori: 540, estimasi_protein_g: 13 },
-      { nama_menu: "Nasi goreng udang", estimasi_harga: 16000, estimasi_kalori: 510, estimasi_protein_g: 18 },
-      { nama_menu: "Energen", estimasi_harga: 4000, estimasi_kalori: 130, estimasi_protein_g: 3 },
+      { nama_menu: "Magelangan biasa", estimasi_harga: 13000, ...giziPorsiUmum(540, 13, 19) },
+      { nama_menu: "Nasi goreng udang", estimasi_harga: 16000, ...giziPorsiUmum(510, 18, 17) },
+      { nama_menu: "Energen", estimasi_harga: 4000, ...giziPorsiUmum(130, 3, 3) },
     ],
   },
   {
@@ -245,8 +246,8 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_tutup: "22:00",
     menus: [
       { nama_menu: "Paket sehat telur dadar", estimasi_harga: 13000, ...giziPorsiTkpi({ AP001: 150, HP001: 70 }) },
-      { nama_menu: "Paket sehat crispy jamur", estimasi_harga: 15500, estimasi_kalori: 380, estimasi_protein_g: 8 },
-      { nama_menu: "Jus mangga", estimasi_harga: 12000, estimasi_kalori: 140, estimasi_protein_g: 1 },
+      { nama_menu: "Paket sehat crispy jamur", estimasi_harga: 15500, ...giziPorsiUmum(380, 8, 14) },
+      { nama_menu: "Jus mangga", estimasi_harga: 12000, ...giziPorsiUmum(140, 1, 0) },
     ],
   },
   {
@@ -259,8 +260,8 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_tutup: "19:00",
     menus: [
       { nama_menu: "Nasi ayam teriyaki", estimasi_harga: 14000, ...giziPorsiTkpi({ AP001: 150, FP041: 100 }) },
-      { nama_menu: "Nasi gurame asam manis", estimasi_harga: 19000, estimasi_kalori: 520, estimasi_protein_g: 24 },
-      { nama_menu: "Es Dancow", estimasi_harga: 8000, estimasi_kalori: 140, estimasi_protein_g: 5 },
+      { nama_menu: "Nasi gurame asam manis", estimasi_harga: 19000, ...giziPorsiUmum(520, 24, 17) },
+      { nama_menu: "Es Dancow", estimasi_harga: 8000, ...giziPorsiUmum(140, 5, 6) },
     ],
   },
   {
@@ -272,9 +273,9 @@ export const DAFTAR_WARUNG_SEED: WarungSeed[] = [
     jam_buka: "11:00",
     jam_tutup: "20:00",
     menus: [
-      { nama_menu: "Bakso", estimasi_harga: 12000, estimasi_kalori: 350, estimasi_protein_g: 18 },
-      { nama_menu: "Bakso pangsit", estimasi_harga: 15000, estimasi_kalori: 420, estimasi_protein_g: 19 },
-      { nama_menu: "Es dawet", estimasi_harga: 5000, estimasi_kalori: 180, estimasi_protein_g: 2 },
+      { nama_menu: "Bakso", estimasi_harga: 12000, ...giziPorsiUmum(350, 18, 12) },
+      { nama_menu: "Bakso pangsit", estimasi_harga: 15000, ...giziPorsiUmum(420, 19, 14) },
+      { nama_menu: "Es dawet", estimasi_harga: 5000, ...giziPorsiUmum(180, 2, 4) },
     ],
   },
 ];
