@@ -300,7 +300,7 @@ describe("dapatkanRekomendasiMenu", () => {
     // Menu dengan protein tertinggi (Nasi Ayam Bakar - 24g protein) menempati peringkat teratas
     expect(hasil[0]?.nama_menu).toBe("Nasi Ayam Bakar");
     expect(hasil[0]?.nama_warung).toBe("Ayam Goreng Ninit");
-    expect(hasil[0]?.alasan).toContain("Ayam Goreng Ninit");
+    expect(hasil[0]?.alasan).toBe("Membantu memenuhi target protein hari ini. Estimasi 24 g per porsi.");
     expect(hasil[1]?.nama_warung).toBe("Warmindo Pamungkas");
   });
 });

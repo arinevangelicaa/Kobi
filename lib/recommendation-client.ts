@@ -12,7 +12,7 @@ const rekomendasiSchema = z.object({
   nama_warung: z.string(),
   nama_menu: z.string(),
   estimasi_harga: z.number().finite(),
-  estimasi_protein_g: z.number().finite(),
+  estimasi_protein_g: z.number().finite().nullable(),
   jarak_meter: z.number().finite().nonnegative(),
   waktu_tempuh_satu_arah_menit: z.number().finite(),
   total_waktu_dibutuhkan_menit: z.number().finite(),

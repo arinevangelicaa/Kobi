@@ -58,7 +58,7 @@ export interface RekomendasiMenu {
   nama_warung: string;
   nama_menu: string;
   estimasi_harga: number;
-  estimasi_protein_g: number;
+  estimasi_protein_g: number | null;
   jarak_meter: number;
   waktu_tempuh_satu_arah_menit: number;
   total_waktu_dibutuhkan_menit: number;
@@ -187,16 +187,12 @@ export function hitungWaktuTempuhMenit(jarakMeter: number, kecepatanKmJam = 15):
 /**
  * Menyusun kalimat penjelasan alasan rekomendasi menu.
  */
-export function buatKalimatAlasan(
-  namaMenu: string,
-  namaWarung: string,
-  jarakMeter: number,
-  proteinG: number,
-  harga: number,
-): string {
-  const jarakStr = jarakMeter < 1000 ? `${jarakMeter} m` : `${(jarakMeter / 1000).toFixed(1)} km`;
-  const infoGizi = proteinG > 0 ? `mengandung ~${proteinG}g protein` : "menu bergizi seimbang";
-  return `${namaMenu} di ${namaWarung} (${jarakStr}, Rp${harga.toLocaleString("id-ID")}) membantu menutup kebutuhan protein harianmu dengan ${infoGizi}.`;
+function buatKalimatAlasan(proteinG: number | null, adaKekuranganProtein: boolean): string {
+  if (proteinG === null) return "Data protein belum tersedia.";
+  if (proteinG > 0 && adaKekuranganProtein) {
+    return `Membantu memenuhi target protein hari ini. Estimasi ${proteinG.toLocaleString("id-ID")} g per porsi.`;
+  }
+  return "Sesuai anggaran dan sela waktumu.";
 }
 
 /**
@@ -214,7 +210,9 @@ export function dapatkanRekomendasiMenu(
 
   // 1. Tentukan zat gizi utama yang paling dibutuhkan (prioritas protein)
   const gapProtein = kriteria.kesenjanganGizi?.find((g) => g.zat === "protein_g");
-  const kekuranganProtein = gapProtein ? gapProtein.kurang : 20; // Default target jika belum ada data
+  // Acuan skoring umum tetap dipakai saat tidak ada data personalisasi.
+  const proteinTarget = Math.max(gapProtein?.kurang ?? 20, 1);
+  const adaKekuranganProtein = gapProtein !== undefined && gapProtein.kurang > 0;
 
   // Peta vendor berdasarkan ID untuk lookup cepat
   const vendorMap = new Map<string, VendorInfo>();
@@ -286,13 +284,12 @@ export function dapatkanRekomendasiMenu(
   // 3. Tahap Normalisasi dan Skoring Multi-Kriteria
   // Cari nilai ekstrem untuk normalisasi skala (0..1)
   const maxJarak = Math.max(...kandidatMenu.map((k) => k.jarakMeter), 1);
-  const proteinTarget = Math.max(kekuranganProtein, 1);
 
   const menuTerskor = kandidatMenu.map((item) => {
-    const protein = item.menu.estimasi_protein_g ?? 5; // Asumsi dasar 5g jika belum terdata
+    const protein = item.menu.estimasi_protein_g ?? null;
 
     // Skor Gizi: rasio kontribusi protein terhadap kekurangan, dibatasi maks 1.0
-    const skorGizi = Math.min(1, protein / proteinTarget);
+    const skorGizi = Math.min(1, (protein ?? 0) / proteinTarget);
 
     // Skor Jarak: semakin dekat semakin tinggi (1 = tepat di lokasi, 0 = jarak terjauh)
     const skorJarak = Math.max(0, 1 - item.jarakMeter / maxJarak);
@@ -319,13 +316,7 @@ export function dapatkanRekomendasiMenu(
       total_waktu_dibutuhkan_menit: item.totalWaktu,
       skor: Math.round(totalSkor * 1000) / 1000,
       gizi_disasar: "protein",
-      alasan: buatKalimatAlasan(
-        item.menu.nama_menu,
-        item.vendor.nama_warung,
-        item.jarakMeter,
-        protein,
-        item.menu.estimasi_harga,
-      ),
+      alasan: buatKalimatAlasan(protein, adaKekuranganProtein),
       sumber_jarak: item.sumberJarak,
     };
   });

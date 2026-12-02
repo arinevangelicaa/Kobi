@@ -17,7 +17,6 @@ import {
 import { recommendationQuerySchema } from "@/lib/validation/recommendation";
 
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
-const angka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
 const ANGGARAN_AWAL = "20000";
 const PILIHAN_ANGGARAN = [10000, 15000, 20000, 30000];
@@ -111,9 +110,7 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
         </div>
       </dl>
       <p className="rounded-xl bg-green-light px-2 py-1.5 text-[13px]">
-        {item.estimasi_protein_g > 0
-          ? `Cocok untuk menutup kebutuhan protein: ± ${angka.format(item.estimasi_protein_g)} g protein per porsi.`
-          : "Pilihan yang masih muat di anggaran dan sela waktumu."}
+        {item.alasan}
       </p>
       {item.rekomendasi_id && (
         <>

@@ -6,7 +6,6 @@ import { prisma } from "@/lib/db";
 import { dateKeJamStr } from "@/lib/db-time";
 import { logger } from "@/lib/logger";
 import { dapatkanGiziHarian } from "@/lib/services/daily-nutrition";
-import type { Kesenjangan } from "@/lib/services/nutrition-gap";
 import { dapatkanJadwal } from "@/lib/services/profile";
 import {
   dapatkanRekomendasiMenu,
@@ -57,9 +56,12 @@ async function handlePost(request: Request) {
   }
 
   // Hari = hari kalender WIB, bukan tengah malam zona waktu proses server.
-  let kesenjanganGizi: Kesenjangan[] | undefined;
   const gizi = await dapatkanGiziHarian(userId);
-  if (gizi.target) kesenjanganGizi = gizi.kesenjangan;
+  const adaEstimasiMemadai =
+    gizi.jumlah_catatan > gizi.jumlah_tanpa_estimasi + gizi.jumlah_keyakinan_rendah;
+  const kesenjanganGizi = gizi.target && !gizi.target_perkiraan && adaEstimasiMemadai
+    ? gizi.kesenjangan
+    : undefined;
 
   // Ambil semua vendor dan menu aktif dari basis data
   const vendorsFromDb = await prisma.vendor.findMany({
@@ -94,7 +96,7 @@ async function handlePost(request: Request) {
         nama_menu: m.nama_menu,
         estimasi_harga: m.estimasi_harga,
         estimasi_kalori: m.estimasi_kalori,
-        estimasi_protein_g: m.estimasi_protein_g ? Number(m.estimasi_protein_g) : null,
+        estimasi_protein_g: m.estimasi_protein_g === null ? null : Number(m.estimasi_protein_g),
         tersedia: m.tersedia,
       });
     }
