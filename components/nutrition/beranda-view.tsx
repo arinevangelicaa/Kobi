@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Search } from "lucide-react";
 
 import BerandaCard from "@/components/nutrition/beranda-card";
 import BerandaCheckin from "@/components/nutrition/beranda-checkin";
@@ -121,11 +122,12 @@ export default function BerandaView({ data, nama }: {
               <p>Cocok untuk sela {rekomendasi.sela} menit</p>
             </div>
           </div>
-        ) : <p className="text-xs">Belum ada rekomendasi. Cari menu warung yang pas dengan anggaran dan waktumu.</p>}
+        ) : <p className="text-xs">Belum ada rekomendasi.</p>}
         <Link
           href="/rekomendasi"
-          className="inline-flex min-h-11 items-center rounded text-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cream px-4 text-sm font-semibold text-green hover:bg-yellow focus-visible:outline-2 focus-visible:outline-offset-2"
         >
+          <Search aria-hidden="true" size={18} />
           Cari rekomendasi
         </Link>
       </BerandaCard>
