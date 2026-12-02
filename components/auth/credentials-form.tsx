@@ -96,7 +96,7 @@ export default function CredentialsForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form method="post" onSubmit={submit} className="space-y-3">
       {daftar && (
         <div>
           <label htmlFor="auth-nama" className="mb-1 block text-sm font-semibold text-green">
