@@ -168,8 +168,8 @@ export function batasiLaju(bucket: NamaBucket, userId: string): NextResponse | n
 }
 
 // ---------------------------------------------------------------------------
-// Kunci in-flight untuk estimasi ulang: dua permintaan bersamaan untuk catatan
-// yang sama tidak boleh sama-sama memanggil model.
+// Kunci in-flight per catatan: dua estimasi ulang bersamaan tidak boleh sama-sama
+// memanggil model, dan penghapusan tidak boleh berjalan saat estimasinya diproses.
 // ---------------------------------------------------------------------------
 
 const sedangDiproses = new Set<string>();

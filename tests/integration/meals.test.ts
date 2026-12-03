@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { POST as estimatePost } from "@/app/api/meals/[id]/estimate/route";
+import { DELETE as mealDelete } from "@/app/api/meals/[id]/route";
 import { GET as mealsGet, POST as mealsPost } from "@/app/api/meals/route";
 import { GET as dailyGet } from "@/app/api/nutrition/daily/route";
 import { namaModelVersi } from "@/lib/ai/bedrock";
@@ -375,5 +376,64 @@ describe("catat makan: estimasi AI gagal, lalu diproses ulang", () => {
     const ditolak = await estimasiUlang(acak);
     expect(ditolak.status).toBe(429);
     expect(ditolak.headers.get("retry-after")).not.toBeNull();
+  });
+});
+
+describe("hapus catatan makan", () => {
+  const hapus = (id: string) => mealDelete(buatRequest("DELETE", `/api/meals/${id}`), paramsId(id));
+
+  it("DELETE /api/meals/{id} menghapus catatan beserta estimasi dan check-in-nya", async () => {
+    const user = await penggunaDenganTarget();
+    pasangBedrock();
+    const dibuat = await (await catat({ teks_input: "nasi telur dadar", waktu_makan: SIANG_WIB })).json();
+    const { meal } = dibuat;
+    expect(dibuat.estimasi_tertunda).toBe(false);
+    await prisma.checkin.create({
+      data: { user_id: user.id, meal_log_id: meal.id, tingkat_energi: 4, tingkat_fokus: 3 },
+    });
+
+    // Prasyarat: ketiga baris ada, supaya hitungan nol di bawah berarti ikut terhapus.
+    expect(await prisma.mealLog.count()).toBe(1);
+    expect(await prisma.nutritionEstimate.count()).toBe(1);
+    expect(await prisma.checkin.count()).toBe(1);
+
+    const res = await hapus(meal.id);
+    expect(res.status).toBe(204);
+
+    expect(await prisma.mealLog.count()).toBe(0);
+    expect(await prisma.nutritionEstimate.count()).toBe(0);
+    expect(await prisma.checkin.count()).toBe(0);
+
+    const harian = await (await dailyGet(get(`/api/nutrition/daily?tanggal=${TANGGAL}`))).json();
+    expect(harian.gizi_harian.jumlah_catatan).toBe(0);
+  });
+
+  it("id huruf besar menunjuk catatan yang sama", async () => {
+    await penggunaDenganTarget();
+    pasangBedrock();
+    const { meal } = await (await catat({ teks_input: "nasi telur", waktu_makan: SIANG_WIB })).json();
+
+    expect((await hapus(meal.id.toUpperCase())).status).toBe(204);
+    expect(await prisma.mealLog.count()).toBe(0);
+  });
+
+  it("catatan milik pengguna lain dijawab 404 dan tetap utuh", async () => {
+    const pemilik = await buatUser("Pemilik");
+    const meal = await prisma.mealLog.create({
+      data: { user_id: pemilik.id, teks_input: "milik orang lain", waktu_makan: new Date(SIANG_WIB) },
+    });
+    await penggunaDenganTarget("Penyusup");
+
+    expect((await hapus(meal.id)).status).toBe(404);
+    expect(await prisma.mealLog.count({ where: { id: meal.id } })).toBe(1);
+  });
+
+  it("404 untuk id yang tidak ada dan yang bukan uuid, 401 tanpa sesi", async () => {
+    await penggunaDenganTarget();
+    expect((await hapus("3f2b8c1e-9d4a-4e6b-8a1c-2d5f7e9b0a13")).status).toBe(404);
+    expect((await hapus("bukan-uuid")).status).toBe(404);
+
+    masukSebagai(null);
+    expect((await hapus("3f2b8c1e-9d4a-4e6b-8a1c-2d5f7e9b0a13")).status).toBe(401);
   });
 });

@@ -337,6 +337,21 @@ export async function reprosesEstimasi(
   return { status: "diproses", catatan: keCatatanDto(baru), items: hasil.items };
 }
 
+/**
+ * Menghapus satu catatan makan milik `userId`. Satu pernyataan dengan `user_id`
+ * di filter: catatan milik orang lain sama dengan "tidak ada" (false), jadi
+ * keberadaan id tidak bocor. Estimasi gizi dan check-in terkait ikut terhapus
+ * lewat `onDelete: Cascade` pada skema.
+ */
+export async function hapusCatatanMakan(
+  userId: string,
+  mealLogId: string,
+  db: DbMeal = prisma,
+): Promise<boolean> {
+  const { count } = await db.mealLog.deleteMany({ where: { id: mealLogId, user_id: userId } });
+  return count > 0;
+}
+
 /** Catatan milik `userId` yang belum punya estimasi, terlama dulu. */
 export async function cariCatatanTanpaEstimasi(
   userId: string,

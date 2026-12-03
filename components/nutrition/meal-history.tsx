@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import HistoryEstimateRetry from "@/components/nutrition/history-estimate-retry";
+import HistoryMealDelete from "@/components/nutrition/history-meal-delete";
 import IkonMakan from "@/components/nutrition/ikon-makan";
 import Disclaimer from "@/components/ui/disclaimer";
 import { dapatkanRiwayatMakan, type EntriRiwayatMakan, type JenisRiwayatMakan } from "@/lib/services/meal-history";
@@ -62,6 +63,7 @@ function KartuMakan({ entri }: { entri: EntriRiwayatMakan }) {
             <HistoryEstimateRetry id={entri.id} />
           </div>
         )}
+        <HistoryMealDelete id={entri.id} />
       </div>
     </li>
   );
@@ -105,6 +107,7 @@ function KartuAnalisis({ entri }: { entri: EntriRiwayatMakan }) {
           <HistoryEstimateRetry id={entri.id} />
         </div>
       )}
+      <HistoryMealDelete id={entri.id} />
     </li>
   );
 }

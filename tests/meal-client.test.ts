@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GalatMealClient, simpanCatatanMakan, ulangiEstimasiMakan } from "@/lib/meal-client";
+import { GalatMealClient, hapusCatatanMakan, simpanCatatanMakan, ulangiEstimasiMakan } from "@/lib/meal-client";
 
 function respons(body: unknown, init: { status?: number; redirected?: boolean; json?: boolean } = {}) {
   const status = init.status ?? 200;
@@ -74,5 +74,37 @@ describe("meal-client", () => {
   it("menolak respons 200 yang tidak lengkap", async () => {
     stubFetch(respons({ success: true }));
     await expect(simpanCatatanMakan("nasi")).rejects.toMatchObject({ kode: "INVALID_RESPONSE" });
+  });
+});
+
+describe("hapusCatatanMakan", () => {
+  it("mengirim DELETE ke /api/meals/{id} dan selesai pada 204", async () => {
+    const fetchMock = stubFetch(respons(null, { status: 204, json: false }));
+    await expect(hapusCatatanMakan("m 1")).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith("/api/meals/m%201", { method: "DELETE" });
+  });
+
+  it("401 dan respons yang dialihkan dianggap sesi habis", async () => {
+    stubFetch(respons({ error: { code: "UNAUTHORIZED", message: "x" } }, { status: 401 }));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "UNAUTHORIZED", status: 401 });
+
+    stubFetch(respons(null, { redirected: true, json: false }));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "UNAUTHORIZED" });
+  });
+
+  it("membawa kode dan pesan galat API (404, 409)", async () => {
+    stubFetch(respons({ error: { code: "NOT_FOUND", message: "Catatan makan tidak ditemukan." } }, { status: 404 }));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "NOT_FOUND", status: 404 });
+
+    stubFetch(respons({ error: { code: "ESTIMATE_IN_PROGRESS", message: "Sedang diproses." } }, { status: 409 }));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "ESTIMATE_IN_PROGRESS", status: 409 });
+  });
+
+  it("pesan cadangan bila galat bukan JSON, dan NETWORK saat koneksi putus", async () => {
+    stubFetch(respons(null, { status: 502, json: false }));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "HTTP_502", message: "Catatan tidak dapat dihapus." });
+
+    stubFetch(new TypeError("gagal"));
+    await expect(hapusCatatanMakan("m1")).rejects.toMatchObject({ kode: "NETWORK" });
   });
 });

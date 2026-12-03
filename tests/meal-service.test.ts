@@ -10,6 +10,7 @@ import {
   apakahKeyakinanRendah,
   cariCatatanTanpaEstimasi,
   catatMakan,
+  hapusCatatanMakan,
   reprosesEstimasi,
   reprosesSemuaTertunda,
   riwayatMakanHarian,
@@ -494,5 +495,23 @@ describe("riwayatMakanHarian", () => {
       sudah_checkin: true,
     });
     expect(rendah.estimasi?.protein_g).toBe(5); // Decimal jadi number
+  });
+});
+
+describe("hapusCatatanMakan", () => {
+  function dbHapus(count: number) {
+    const deleteMany = vi.fn(async () => ({ count }));
+    return { db: { mealLog: { deleteMany } } as unknown as DbMeal, deleteMany };
+  }
+
+  it("menghapus dengan filter id DAN user_id, dan true bila ada yang terhapus", async () => {
+    const { db, deleteMany } = dbHapus(1);
+    expect(await hapusCatatanMakan("u1", "meal-1", db)).toBe(true);
+    expect(deleteMany).toHaveBeenCalledWith({ where: { id: "meal-1", user_id: "u1" } });
+  });
+
+  it("false bila tidak ada baris yang cocok (tidak ada atau milik orang lain)", async () => {
+    const { db } = dbHapus(0);
+    expect(await hapusCatatanMakan("u1", "meal-orang-lain", db)).toBe(false);
   });
 });

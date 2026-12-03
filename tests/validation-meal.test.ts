@@ -79,5 +79,6 @@ describe("mealIdSchema", () => {
   it("menerima uuid dan menolak string lain", () => {
     expect(mealIdSchema.safeParse(UUID).success).toBe(true);
     expect(mealIdSchema.safeParse("bukan-uuid").success).toBe(false);
+    expect(mealIdSchema.parse(UUID.toUpperCase())).toBe(UUID);
   });
 });

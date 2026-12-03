@@ -48,5 +48,7 @@ export function apakahTanggalValid(nilai: string): boolean {
   }
 }
 
-/** Parameter path `[id]` catatan makan. Format salah diperlakukan sama dengan tidak ada (404). */
-export const mealIdSchema = idSchema("Catatan makan tidak ditemukan.");
+/** Parameter path `[id]` catatan makan, dinormalkan ke huruf kecil. Format salah diperlakukan sama dengan tidak ada (404). */
+export const mealIdSchema = idSchema("Catatan makan tidak ditemukan.")
+  // Huruf besar dan kecil menunjuk baris yang sama di Postgres; kunci in-flight harus ikut sama.
+  .transform((id) => id.toLowerCase());
