@@ -70,3 +70,22 @@ export function simpanCatatanMakan(teks_input: string) {
 export function ulangiEstimasiMakan(id: string) {
   return postMeal(`/api/meals/${encodeURIComponent(id)}/estimate`);
 }
+
+/** Menghapus satu catatan makan. Selesai tanpa isi bila berhasil (API membalas 204). */
+export async function hapusCatatanMakan(id: string): Promise<void> {
+  const respons = await fetch(`/api/meals/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {
+    throw new GalatMealClient("Koneksi terputus. Periksa riwayat sebelum menghapus ulang.", "NETWORK");
+  });
+
+  if (respons.status === 401 || respons.redirected) {
+    throw new GalatMealClient(PESAN_SESI_HABIS, "UNAUTHORIZED", 401);
+  }
+  if (respons.ok) return;
+
+  const data = await respons.json().catch(() => null);
+  throw new GalatMealClient(
+    data?.error?.message ?? "Catatan tidak dapat dihapus.",
+    data?.error?.code ?? `HTTP_${respons.status}`,
+    respons.status,
+  );
+}
