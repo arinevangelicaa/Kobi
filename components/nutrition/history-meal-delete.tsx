@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { GalatMealClient, hapusCatatanMakan } from "@/lib/meal-client";
@@ -13,7 +14,7 @@ export default function HistoryMealDelete({ id }: { id: string }) {
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [menghapus, setMenghapus] = useState(false);
   const [galat, setGalat] = useState("");
-  const [, mulaiTransisi] = useTransition();
+  const [sesiHabis, setSesiHabis] = useState(false);
 
   async function hapus() {
     setMenghapus(true);
@@ -24,11 +25,15 @@ export default function HistoryMealDelete({ id }: { id: string }) {
       // 404: catatan sudah tidak ada (mis. dihapus dari tab lain); tampilan cukup disegarkan.
       if (!(e instanceof GalatMealClient && e.status === 404)) {
         setGalat(e instanceof Error ? e.message : "Catatan tidak dapat dihapus.");
+        setSesiHabis(e instanceof GalatMealClient && e.kode === "UNAUTHORIZED");
         setMenghapus(false);
         return;
       }
     }
-    mulaiTransisi(() => router.refresh());
+    router.refresh();
+    // Kartu biasanya hilang setelah muat ulang; bila masih ada, tombol kembali normal.
+    setMenghapus(false);
+    setKonfirmasi(false);
   }
 
   if (!konfirmasi) {
@@ -43,14 +48,24 @@ export default function HistoryMealDelete({ id }: { id: string }) {
     <div role="group" aria-label="Konfirmasi hapus catatan" className="grid gap-0.5">
       <p className="text-xs/[17px]">Hapus catatan ini? Tidak bisa dibatalkan.</p>
       <div className="flex gap-3">
-        <button type="button" onClick={hapus} disabled={menghapus} className={tombol}>
+        <button type="button" onClick={hapus} disabled={menghapus || sesiHabis} className={tombol}>
           {menghapus ? "Menghapus…" : "Ya, hapus"}
         </button>
-        <button type="button" onClick={() => { setKonfirmasi(false); setGalat(""); }} disabled={menghapus} className={tombol}>
+        <button type="button" onClick={() => { setKonfirmasi(false); setGalat(""); setSesiHabis(false); }} disabled={menghapus} className={tombol}>
           Batal
         </button>
       </div>
-      {galat && <p role="alert" className="text-xs/[17px]">{galat}</p>}
+      {galat && (
+        <p role="alert" className="text-xs/[17px]">
+          {galat}
+          {sesiHabis && (
+            <>
+              {" "}
+              <Link href="/login?callbackUrl=%2Friwayat" className="font-semibold underline underline-offset-2">Masuk lagi</Link>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }
