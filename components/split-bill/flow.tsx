@@ -221,19 +221,19 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       disabled={!items.length || subtotal === 0 || items.some((item) => !item.name.trim() || item.price === "" || Number(item.quantity) < 1)}>
       <section className={`${card} ${review ? "bg-green-light!" : ""}`}>
         <h2 className="text-sm font-bold">{review ? "Hasil ekstraksi contoh" : "Item pesanan"}</h2>
-        <label className="block text-xs">Nama tagihan
-          <input className={field} value={title} maxLength={80} onChange={(event) => updateDraft({ title: event.target.value })} placeholder="Nama warung atau acara" />
+        <label htmlFor="split-bill-title" className="block text-xs">Nama tagihan
+          <input id="split-bill-title" name="title" className={field} value={title} maxLength={80} onChange={(event) => updateDraft({ title: event.target.value })} placeholder="Nama warung atau acara" />
         </label>
         <div className="grid grid-cols-2 gap-2">
           {items.map((item, index) => <fieldset key={item.id} aria-label={`Item ${index + 1}`} className="min-w-0 space-y-1.5 rounded-2xl bg-cream p-2">
-            <label className="block text-xs">Nama item
-              <input required className={field} value={item.name} maxLength={80} onChange={(event) => editItem(item.id, { name: event.target.value })} />
+            <label htmlFor={`split-bill-item-name-${index}`} className="block text-xs">Nama item
+              <input id={`split-bill-item-name-${index}`} name={`item_name_${index}`} required className={field} value={item.name} maxLength={80} onChange={(event) => editItem(item.id, { name: event.target.value })} />
             </label>
-            <label className="block text-xs">Jumlah
-              <input required type="number" min="1" max="999" className={field} value={item.quantity} onChange={(event) => editItem(item.id, { quantity: numberFromField(event.target.value) })} />
+            <label htmlFor={`split-bill-item-qty-${index}`} className="block text-xs">Jumlah
+              <input id={`split-bill-item-qty-${index}`} name={`item_qty_${index}`} required type="number" min="1" max="999" className={field} value={item.quantity} onChange={(event) => editItem(item.id, { quantity: numberFromField(event.target.value) })} />
             </label>
-            <label className="block text-xs">Harga satuan (Rp)
-              <input required type="number" min="0" max="100000000" className={field} value={item.price}
+            <label htmlFor={`split-bill-item-price-${index}`} className="block text-xs">Harga satuan (Rp)
+              <input id={`split-bill-item-price-${index}`} name={`item_price_${index}`} required type="number" min="0" max="100000000" className={field} value={item.price}
                 onChange={(event) => editItem(item.id, { price: numberFromField(event.target.value) })} />
             </label>
             <button type="button" className={`${linkAction} font-normal!`} aria-label={`Hapus item ${index + 1}`}
@@ -241,8 +241,8 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
           </fieldset>)}
         </div>
         <button type="button" className={linkAction} onClick={() => updateDraft({ items: [...items, { ...blankItem, id: newId() }] })}>Tambah item</button>
-        <label className="block text-xs">Pajak (%)
-          <input type="number" min="0" max="100" className={field} value={rate} onChange={(event) => updateDraft({ rate: numberFromField(event.target.value) })} />
+        <label htmlFor="split-bill-tax-rate" className="block text-xs">Pajak (%)
+          <input id="split-bill-tax-rate" name="tax_rate" type="number" min="0" max="100" className={field} value={rate} onChange={(event) => updateDraft({ rate: numberFromField(event.target.value) })} />
         </label>
         <BillTotal subtotal={subtotal} tax={tax} rate={Number(rate) || 0} />
       </section>
@@ -257,9 +257,9 @@ export default function SplitBillFlow({ userId }: { userId?: string }) {
       onSubmit={openResult} disabled={belumDibagi || people.some((person) => !person.name.trim())}>
       <section className={card}>
         <h2 className="text-sm font-bold">Peserta</h2>
-        {people.map((person, index) => <label key={person.id} className="block text-xs">
+        {people.map((person, index) => <label key={person.id} htmlFor={`split-bill-person-${index}`} className="block text-xs">
           {index === 0 ? "Namamu" : `Nama peserta ${index + 1}`}
-          <input required className={field} maxLength={60} value={person.name} onChange={(event) => {
+          <input id={`split-bill-person-${index}`} name={`person_${index}`} required className={field} maxLength={60} value={person.name} onChange={(event) => {
             const name = event.target.value;
             updateDraft({ people: people.map((entry) => entry.id === person.id ? { ...entry, name } : entry) });
           }} />

@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
+
 import CatatForm from "@/components/nutrition/catat-form";
 import { BATAS_TEKS_INPUT } from "@/lib/validation/meal";
+
+export const metadata: Metadata = { title: "Catat | Kobi" };
 
 export default async function CatatPage({ searchParams }: {
   searchParams: Promise<{ menu?: string | string[] }>;
