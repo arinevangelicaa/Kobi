@@ -6,7 +6,9 @@ vi.mock("@/lib/auth", () => ({ auth: () => authMock() }));
 const catatMakanMock = vi.fn();
 const riwayatMock = vi.fn();
 const reprosesMock = vi.fn();
+const hapusMock = vi.fn();
 vi.mock("@/lib/services/meal", () => ({
+  hapusCatatanMakan: (...a: unknown[]) => hapusMock(...a),
   catatMakan: (...a: unknown[]) => catatMakanMock(...a),
   riwayatMakanHarian: (...a: unknown[]) => riwayatMock(...a),
   reprosesEstimasi: (...a: unknown[]) => reprosesMock(...a),
@@ -24,6 +26,7 @@ vi.mock("@/lib/services/meal-checkin", () => ({
 
 import { POST as checkinPost } from "@/app/api/checkins/route";
 import { POST as estimatePost } from "@/app/api/meals/[id]/estimate/route";
+import { DELETE as mealDelete } from "@/app/api/meals/[id]/route";
 import { GET as mealsGet, POST as mealsPost } from "@/app/api/meals/route";
 import { GET as dailyGet } from "@/app/api/nutrition/daily/route";
 import { BATAS, resetPembatasLaju } from "@/lib/rate-limit";
@@ -53,7 +56,7 @@ const catatan = {
 };
 
 beforeEach(() => {
-  for (const m of [authMock, catatMakanMock, riwayatMock, reprosesMock, gizi, buatCheckinMock]) {
+  for (const m of [authMock, catatMakanMock, riwayatMock, reprosesMock, hapusMock, gizi, buatCheckinMock]) {
     m.mockReset();
   }
   resetPembatasLaju();
@@ -372,6 +375,66 @@ describe("rate limit dan kunci in-flight POST /api/meals/[id]/estimate", () => {
 
     selesai(hasilSudahAda);
     await pertama;
+  });
+});
+
+describe("DELETE /api/meals/[id]", () => {
+  const params = (id: string) => ({ params: Promise.resolve({ id }) });
+  const req = () => new Request(`http://localhost/api/meals/${UUID}`, { method: "DELETE" });
+
+  it("204 tanpa isi dan memanggil service dengan user dari sesi, bukan dari klien", async () => {
+    hapusMock.mockResolvedValue(true);
+    const res = await mealDelete(req(), params(UUID));
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
+    expect(hapusMock).toHaveBeenCalledWith("user-sesi", UUID);
+  });
+
+  it("401 tanpa sesi dan tidak menyentuh service", async () => {
+    authMock.mockResolvedValue(null);
+    const res = await mealDelete(req(), params(UUID));
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.code).toBe("UNAUTHORIZED");
+    expect(hapusMock).not.toHaveBeenCalled();
+  });
+
+  it("404 bila catatan tidak ada atau bukan milik pengguna", async () => {
+    hapusMock.mockResolvedValue(false);
+    const res = await mealDelete(req(), params(UUID));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("NOT_FOUND");
+  });
+
+  it("404 untuk id yang bukan uuid tanpa memanggil service", async () => {
+    const res = await mealDelete(req(), params("bukan-uuid"));
+    expect(res.status).toBe(404);
+    expect(hapusMock).not.toHaveBeenCalled();
+  });
+
+  it("409 saat estimasi catatan yang sama sedang diproses, dan kunci dilepas sesudahnya", async () => {
+    let selesai: (v: unknown) => void = () => {};
+    reprosesMock.mockReturnValueOnce(new Promise((r) => (selesai = r)));
+    const estimasi = estimatePost(post(`/api/meals/${UUID}/estimate`, {}), params(UUID));
+    await vi.waitFor(() => expect(reprosesMock).toHaveBeenCalledTimes(1));
+
+    const ditolak = await mealDelete(req(), params(UUID));
+    expect(ditolak.status).toBe(409);
+    expect((await ditolak.json()).error.code).toBe("ESTIMATE_IN_PROGRESS");
+    expect(hapusMock).not.toHaveBeenCalled();
+
+    selesai({ status: "sudah_ada", catatan });
+    await estimasi;
+
+    hapusMock.mockResolvedValue(true);
+    expect((await mealDelete(req(), params(UUID))).status).toBe(204);
+  });
+
+  it("kunci dilepas walau service melempar galat", async () => {
+    hapusMock.mockRejectedValueOnce(new Error("db mati"));
+    expect((await mealDelete(req(), params(UUID))).status).toBe(500);
+
+    hapusMock.mockResolvedValue(true);
+    expect((await mealDelete(req(), params(UUID))).status).toBe(204);
   });
 });
 

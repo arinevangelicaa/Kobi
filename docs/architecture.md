@@ -120,6 +120,7 @@ kobi/
       auth/[...nextauth]/route.ts
       auth/register/route.ts
       meals/route.ts                 # POST catat makan, GET riwayat
+      meals/[id]/route.ts            # DELETE hapus catatan makan
       meals/[id]/estimate/route.ts   # POST reproses estimasi tertunda
       nutrition/daily/route.ts       # GET ringkasan + gap harian
       recommendations/route.ts       # POST minta rekomendasi
@@ -243,6 +244,7 @@ Semua respons berformat JSON. Kolom "Auth" menandai endpoint yang memerlukan ses
 | DELETE | `/api/schedules/{id}` | – | `204` | Ya | F4 |
 | POST | `/api/meals` | `teks_input`, `waktu_makan`, `vendor_id` (opsional), `total_harga` (opsional) | `201`, catatan makan + estimasi gizi | Ya | F1, F2 |
 | GET | `/api/meals` | `tanggal` | Riwayat makan pada tanggal itu | Ya | F1 |
+| DELETE | `/api/meals/{id}` | – | `204`; estimasi gizi dan check-in catatan itu ikut terhapus. `404` bila tidak ada atau bukan milik pengguna, `409` bila estimasinya sedang diproses | Ya | F1 |
 | GET | `/api/nutrition/daily` | `tanggal` | Target, akumulasi, dan kesenjangan gizi | Ya | F2 |
 | POST | `/api/recommendations` | `batas_anggaran`, `sela_waktu_menit`, `latitude`, `longitude` | Daftar menu + vendor terurut | Ya | F4 |
 | POST | `/api/checkins` | `meal_log_id`, `tingkat_energi`, `tingkat_fokus`, `catatan` | `201`, check-in tersimpan | Ya | F5 |
