@@ -103,6 +103,10 @@ OCR struk adalah fitur tambahan dalam backlog. Saat ini alur unggah menampilkan 
 | Autentikasi | Auth.js (NextAuth) dengan email dan kata sandi |
 | Hosting | AWS Lightsail dengan Docker Compose dan Caddy ([panduan infrastruktur](infra/aws/README.md)) |
 
+### Diagram Infrastruktur AWS
+
+![Diagram infrastruktur Kobi di AWS: browser, Caddy, aplikasi Next.js, PostgreSQL, dan Amazon Bedrock pada satu instance Lightsail](docs/arsitektur-aws.png)
+
 Detail arsitektur, kontrak API, skema kolom, dan algoritma: [docs/architecture.md](docs/architecture.md)
 
 ## Menjalankan Secara Lokal
