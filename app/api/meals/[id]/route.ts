@@ -16,8 +16,8 @@ import { mealIdSchema } from "@/lib/validation/meal";
  *   401 UNAUTHORIZED
  *   404 NOT_FOUND (tidak ada ATAU bukan milik pengguna; sengaja tidak dibedakan,
  *       termasuk id yang bukan uuid)
- *   409 ESTIMATE_IN_PROGRESS (estimasi ulang catatan ini sedang berjalan; tunggu
- *       sebentar lalu coba hapus lagi)
+ *   409 ESTIMATE_IN_PROGRESS (estimasi ulang atau penghapusan catatan ini sedang
+ *       berjalan; tunggu sebentar lalu coba hapus lagi)
  *   503 DB_UNAVAILABLE
  */
 async function handleDelete(
@@ -41,7 +41,7 @@ async function handleDelete(
     return errorResponse(
       409,
       "ESTIMATE_IN_PROGRESS",
-      "Estimasi untuk catatan ini sedang diproses. Tunggu sebentar lalu coba hapus lagi.",
+      "Catatan ini sedang diproses. Tunggu sebentar lalu coba hapus lagi.",
     );
   }
 
