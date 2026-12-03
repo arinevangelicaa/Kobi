@@ -22,7 +22,7 @@ function readLocalHistory(serialized: string | null) {
   }
 }
 
-function LocalHistory({ userId }: { userId: string }) {
+function LocalHistory({ userId, sebagaiArsip = false }: { userId: string; sebagaiArsip?: boolean }) {
   const serialized = useSyncExternalStore(subscribeLocalHistory, () => {
     try {
       return localStorage.getItem(historyKey(userId)) ?? "[]";
@@ -31,6 +31,14 @@ function LocalHistory({ userId }: { userId: string }) {
     }
   }, () => "[]");
   const bills = readLocalHistory(serialized);
+  if (sebagaiArsip) {
+    if (!bills?.length) return null;
+    return <details className="space-y-2">
+      <summary className="cursor-pointer text-sm font-semibold">Riwayat lama di browser ini</summary>
+      <p className="text-xs">Hanya tersedia sebagai ringkasan di browser ini.</p>
+      <HistoryList bills={bills} />
+    </details>;
+  }
   if (!bills) return <p role="alert" className="text-sm">Riwayat di browser ini belum bisa dibaca.</p>;
   return <>
     <p className="text-xs">Riwayat hanya tersedia di browser ini.</p>
@@ -47,6 +55,7 @@ function HistoryPage({ userId, page, onPage, onRetry }: { userId?: string; page:
   }
   return <div className="space-y-4">
     <HistoryList bills={state.data.bills} />
+    {page === 1 && userId && <LocalHistory userId={userId} sebagaiArsip />}
     {(page > 1 || state.data.hasMore) && <nav aria-label="Halaman riwayat" className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <button type="button" className={linkAction} disabled={page === 1} onClick={() => onPage(page - 1)}>Sebelumnya</button>
       <span>Halaman {page}</span>

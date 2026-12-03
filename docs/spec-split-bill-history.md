@@ -1,8 +1,7 @@
 # Perubahan Split Bill dan History — V1
 
-Status: kebutuhan disetujui pengguna. Frontend diimplementasikan pada branch
-`codex/split-bill-history`; kontrak API di bawah adalah usulan untuk backend
-Adnan. Penyimpanan online dan uji lintas perangkat belum diimplementasikan.
+Status: kontrak disambungkan ke frontend dan API. Riwayat tersimpan di PostgreSQL
+yang dipakai aplikasi. Uji pada lingkungan tim mengikuti jadwal deploy dan migrasi.
 
 ## Tujuan dan dasar
 
@@ -91,8 +90,7 @@ diumumkan dengan role status dan kegagalan dengan role alert.
 
 ## Usulan kontrak frontend/backend
 
-Klien pada branch ini sudah memakai kontrak usulan. Endpoint perlu disepakati
-dengan Adnan sebelum integrasi. Namespace `/api/split-bills` menangani
+Klien dan server memakai skema validasi yang sama. Namespace `/api/split-bills` menangani
 penyimpanan, daftar, dan rincian tagihan. Arsitektur utama masih merencanakan
 `/api/receipts` untuk foto struk dan OCR, dengan padanan AWS Textract dan S3.
 
@@ -103,8 +101,8 @@ mengubah pemilik tagihan yang selalu berasal dari sesi.
 
 ### POST /api/split-bills
 
-Header `Idempotency-Key`: ID unik satu intent simpan, tetap sama ketika retry
-(UUID pada browser yang mendukung, string unik cadangan dari `newId` bila tidak).
+Header `Idempotency-Key`: ID unik untuk satu tindakan simpan, tetap sama ketika dicoba ulang.
+Panjang 1–100 karakter, boleh berisi huruf ASCII, angka, garis bawah, dan tanda hubung.
 Body contoh:
 
 ```json
@@ -138,7 +136,8 @@ dan berada dalam rentang penyimpanan integer yang dipakai backend.
 Respons 201: `{ "success": true, "bill": BillDetail }`.
 Retry identik mengembalikan tagihan yang sama (200). Simpan header key per akun
 dengan constraint unik, beserta hash payload; payload berbeda dengan key sama
-menghasilkan 409. Penyimpanan induk, item dan peserta dalam satu transaksi.
+menghasilkan 409. Tagihan, item, peserta, dan nominal tersimpan sebagai satu
+snapshot JSONB dalam satu baris. Tabel struk dan pembagian untuk OCR tetap terpisah.
 
 ### GET /api/split-bills?page=1
 
@@ -172,24 +171,10 @@ Galat mengikuti `lib/api.ts`:
 400 validasi, 401 belum login, 404 tidak ditemukan/bukan pemilik,
 409 konflik key, 503 database tidak tersedia, 500 galat tak terduga.
 
-## Pembagian kerja untuk menghindari bentrok
+## Integrasi tim
 
-Usulan Arin: perubahan `components/split-bill/**`, klien API terpisah,
-halaman detail dan tes frontend/kontrak; naskah penerimaan fitur.
-
-Usulan Adnan: validasi server, route handlers, layanan simpan/baca, model dan
-migrasi Prisma, penerapan ke database online AWS, tes transaksi dan otorisasi.
-Model peserta perlu mendukung nama tanpa akun, terpisah dari relasi akun pemilik.
-Model perlu ditinjau untuk snapshot judul/nama/pajak, peserta yang mendapat
-bagian nol, serta idempotency.
-Dokumen ini tidak menentukan migrasi final.
-
-Sepakati kontrak API dan tinjau perubahan pada service hitungan bersama Adnan
-sebelum menggabungkan branch. Navigasi bawah dan ikon Riwayat dipakai bersama
-oleh seluruh layar, sehingga perubahan pemusatan ikon dapat ditinjau terpisah
-bersama Rida.
-Frontend boleh diuji dengan respons tiruan berlabel di pengujian, tetapi tidak
-menampilkan data tiruan sebagai history pengguna atau keberhasilan simpan.
+Migrasi menambah satu tabel riwayat. Terapkan bersama perubahan API saat deploy
+ke AWS. Peninjauan dengan Adnan mencakup migrasi dan akses akun di lingkungan tim.
 
 ## Verifikasi dan kriteria selesai
 
@@ -213,15 +198,16 @@ Perintah pemeriksaan setelah dependensi tersedia: `npm run lint`,
 `npm run typecheck`, `npm test`, `npm run build`.
 Tes integrasi backend memakai database uji terpisah yang disediakan tim;
 jangan menjalankan pengosongan data/migrasi pengembangan pada database produksi.
-Uji lintas perangkat baru dapat dinyatakan lulus setelah API/database online ada.
+Untuk uji penerimaan online, simpan tagihan di browser A. Masuk dengan akun yang
+sama di browser atau HP B, buka tagihan, dan cocokkan semua rincian. Masuk dengan
+akun berbeda di browser C, cek daftar, lalu coba URL detail dari langkah sebelumnya.
 
 ## Batas V1
 
 Tidak mencakup OCR sungguhan, pembayaran/status lunas, edit/hapus history,
 sinkronisasi offline, atau akses tagihan oleh akun peserta lain.
-History lama di localStorage hanya berisi ringkasan; rincian yang hilang tidak
-dapat dipulihkan. Jangan menghapusnya diam-diam atau mengarang detail; migrasi
-history lama merupakan pekerjaan terpisah.
+Riwayat lama di localStorage hanya berisi ringkasan. Saat API aktif, ringkasan lama
+dapat dibuka di bagian “Riwayat lama di browser ini” pada halaman pertama.
 
 ## Status implementasi frontend
 
@@ -236,17 +222,9 @@ history lama merupakan pekerjaan terpisah.
   ringkasan melalui penyimpanan browser per akun yang sudah digunakan aplikasi.
   Layar menyebutkan “Tersimpan di browser ini”. Jika API gagal karena jaringan,
   sesi, atau galat server, tampilkan galat dan pertahankan draft untuk dicoba lagi.
-  Data lokal lama tetap ada di browser dan belum dimigrasikan ke daftar online.
-- Backend, schema, infrastruktur dan kredensial tidak diubah. Adnan perlu
-  meninjau kontrak dan mengimplementasikan endpoint sebelum fitur siap dipakai.
-
-Verifikasi: tes klien dengan fetch tiruan dan render komponen menggunakan React,
-lint dan typecheck. Build alternatif `npm run build -- --webpack` berhasil;
-build bawaan Turbopack gagal membuat proses CSS di lingkungan Windows ini.
-Pengujian browser pada pratinjau dengan API tiruan berhasil untuk input manual,
-edit kartu item, tambah peserta, simpan, dan daftar history. Uji login, API nyata,
-otorisasi backend, serta lintas perangkat tetap menjadi kriteria integrasi
-yang harus dijalankan bersama tim.
+  Riwayat lokal tetap terpisah dari daftar online.
+- Tes integrasi PostgreSQL mencakup simpan bersamaan, perubahan payload dengan
+  key sama, detail lintas sesi, akses akun lain, dan pemilik item yang tidak valid.
 
 ## Acuan tampilan
 
