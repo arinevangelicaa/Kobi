@@ -546,7 +546,7 @@ Tahapan berurutan, dari yang paling murah secara komputasi:
 
 1. **Saring lokasi.** Ambil vendor dalam kotak koordinat sekitar pengguna langsung dari basis data. Menghindari perhitungan jarak untuk vendor yang jelas terlalu jauh.
 2. **Saring jam buka.** Buang vendor yang menurut `jam_buka`/`jam_tutup` sedang tutup. Karena jam operasional informal tidak tetap, hasilnya ditandai sebagai perkiraan.
-3. **Hitung jarak.** Jarak garis lurus (Haversine) dari lokasi pengguna ke tiap kandidat yang masih buka; waktu tempuh dihitung dari jarak dan kecepatan rata-rata (default 15 km/jam). Respons menandai sumber lewat field `sumber_jarak` (`estimasi`; nilai `rute` disediakan untuk penyedia rute di masa depan) di setiap rekomendasi, supaya antarmuka bisa menampilkan "perkiraan kasar".
+3. **Hitung jarak.** Jarak yang ditampilkan adalah garis lurus (Haversine). Tambahkan cadangan 30% untuk perkiraan waktu tempuh, lalu bulatkan ke atas per arah. Kecepatan acuan adalah 4 km/jam untuk Jalan kaki (pilihan awal) dan 15 km/jam untuk Naik kendaraan. Kecepatan khusus yang diteruskan lewat API tetap mengikuti perhitungan sebelumnya. Respons memakai `sumber_jarak` untuk menandai estimasi atau rute yang tersedia.
 4. **Saring waktu.** Buang vendor yang waktu tempuh pulang-pergi ditambah perkiraan waktu makan melebihi `sela_waktu_menit`.
 5. **Saring anggaran.** Ambil `menu_items` dengan `estimasi_harga` di bawah `batas_anggaran` dan `tersedia = true`.
 6. **Beri skor.** Setiap menu dinilai atas tiga hal: seberapa besar menutup gap gizi terbesar, sisa anggaran setelah membeli, dan kedekatan lokasi. Bobot ditulis eksplisit sebagai konstanta di `lib/services/recommendation.ts` supaya mudah disetel saat uji coba.

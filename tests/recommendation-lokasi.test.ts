@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { formatJarak } from "@/components/recommendation/format";
+import { formatJarak, tautanRuteWarung } from "@/components/recommendation/format";
 import { ambilLokasi, GalatLokasi, LOKASI_PUSAT_KAMPUS } from "@/components/recommendation/lokasi";
 import { recommendationQuerySchema } from "@/lib/validation/recommendation";
 
@@ -13,6 +13,21 @@ describe("formatJarak", () => {
   it("memakai km dengan koma desimal id-ID di atas 1 km", () => {
     expect(formatJarak(1234)).toBe("± 1,2 km");
   });
+});
+
+it("membuka petunjuk Google Maps ke koordinat warung tanpa menyertakan asal pengguna", () => {
+  const url = new URL(tautanRuteWarung("Warung Uji", { latitude: -7.7662, longitude: 110.3788 }, "jalan_kaki"));
+  expect(url.origin + url.pathname).toBe("https://www.google.com/maps/dir/");
+  expect(url.searchParams.get("api")).toBe("1");
+  expect(url.searchParams.get("destination")).toBe("-7.7662,110.3788");
+  expect(url.searchParams.get("travelmode")).toBe("walking");
+  expect(url.searchParams.has("origin")).toBe(false);
+});
+
+it("memakai nama warung saat hasil lama belum memuat koordinat", () => {
+  const url = new URL(tautanRuteWarung("Warung A & B", undefined, "kendaraan"));
+  expect(url.searchParams.get("destination")).toBe("Warung A & B, Yogyakarta");
+  expect(url.searchParams.get("travelmode")).toBe("driving");
 });
 
 describe("ambilLokasi", () => {

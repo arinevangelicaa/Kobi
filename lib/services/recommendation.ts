@@ -7,6 +7,7 @@
  */
 
 import { rentangHariWIB } from "../time-wib";
+import type { TransportasiRekomendasi } from "../validation/recommendation";
 import type { Kesenjangan } from "./nutrition-gap";
 
 export interface Koordinat {
@@ -44,7 +45,8 @@ export interface KriteriaRekomendasi {
   sela_waktu_menit: number; // Menit waktu luang
   waktuSekarang?: Date; // Waktu saat meminta rekomendasi (default: now)
   kesenjanganGizi?: readonly Kesenjangan[]; // Hasil hitung dari nutrition-gap.ts
-  kecepatanTempuhKmJam?: number; // Rata-rata mobilitas (default 15 km/jam untuk area kampus)
+  kecepatanTempuhKmJam?: number; // Kecepatan khusus, bila diberikan oleh pemanggil.
+  transportasi?: TransportasiRekomendasi;
   durasiMakanMenit?: number; // Estimasi waktu pesan + santap (default 25 menit)
   /**
    * Jarak dan waktu tempuh rute sungguhan per vendor_id dari penyedia rute.
@@ -59,6 +61,7 @@ export interface RekomendasiMenu {
   menu_item_id: string;
   vendor_id: string;
   nama_warung: string;
+  lokasi_warung: Koordinat;
   nama_menu: string;
   estimasi_harga: number;
   estimasi_protein_g: number | null;
@@ -212,8 +215,8 @@ export function dapatkanRekomendasiMenu(
   jumlahRekomendasi = 5,
 ): RekomendasiMenu[] {
   const waktuSekarang = kriteria.waktuSekarang ?? new Date();
-  const kecepatan = kriteria.kecepatanTempuhKmJam ?? 15;
   const durasiMakan = kriteria.durasiMakanMenit ?? 25;
+  const kecepatanAcuan = kriteria.transportasi === "kendaraan" ? 15 : 4;
 
   // 1. Tentukan zat gizi utama yang paling dibutuhkan (prioritas protein)
   const gapProtein = kriteria.kesenjanganGizi?.find((g) => g.zat === "protein_g");
@@ -265,7 +268,10 @@ export function dapatkanRekomendasiMenu(
         longitude: vendor.longitude,
       });
 
-    const waktuTempuhSatuArah = nyata?.waktuTempuhMenit ?? hitungWaktuTempuhMenit(jarakMeter, kecepatan);
+    // Cadangan 30% untuk jarak rute yang memutar pada kedua pilihan transportasi.
+    const waktuTempuhSatuArah = nyata?.waktuTempuhMenit ?? (kriteria.kecepatanTempuhKmJam === undefined
+      ? hitungWaktuTempuhMenit(jarakMeter * 1.3, kecepatanAcuan)
+      : hitungWaktuTempuhMenit(jarakMeter, kriteria.kecepatanTempuhKmJam));
     // Waktu pulang pergi + waktu makan
     const totalWaktu = waktuTempuhSatuArah * 2 + durasiMakan;
 
@@ -315,6 +321,7 @@ export function dapatkanRekomendasiMenu(
       menu_item_id: item.menu.id,
       vendor_id: item.vendor.id,
       nama_warung: item.vendor.nama_warung,
+      lokasi_warung: { latitude: item.vendor.latitude, longitude: item.vendor.longitude },
       nama_menu: item.menu.nama_menu,
       estimasi_harga: item.menu.estimasi_harga,
       estimasi_protein_g: protein,
