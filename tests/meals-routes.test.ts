@@ -384,7 +384,10 @@ describe("DELETE /api/meals/[id]", () => {
 
   it("204 tanpa isi dan memanggil service dengan user dari sesi, bukan dari klien", async () => {
     hapusMock.mockResolvedValue(true);
-    const res = await mealDelete(req(), params(UUID));
+    const res = await mealDelete(
+      new Request(`http://localhost/api/meals/${UUID}?user_id=user-lain`, { method: "DELETE", headers: { "x-user-id": "user-lain" } }),
+      params(UUID),
+    );
     expect(res.status).toBe(204);
     expect(await res.text()).toBe("");
     expect(hapusMock).toHaveBeenCalledWith("user-sesi", UUID);
@@ -409,6 +412,20 @@ describe("DELETE /api/meals/[id]", () => {
     const res = await mealDelete(req(), params("bukan-uuid"));
     expect(res.status).toBe(404);
     expect(hapusMock).not.toHaveBeenCalled();
+  });
+
+  it("id huruf besar memakai kunci yang sama dengan estimasi (409), bukan melewatinya", async () => {
+    let selesai: (v: unknown) => void = () => {};
+    reprosesMock.mockReturnValueOnce(new Promise((r) => (selesai = r)));
+    const estimasi = estimatePost(post(`/api/meals/${UUID}/estimate`, {}), params(UUID));
+    await vi.waitFor(() => expect(reprosesMock).toHaveBeenCalledTimes(1));
+
+    const ditolak = await mealDelete(req(), params(UUID.toUpperCase()));
+    expect(ditolak.status).toBe(409);
+    expect(hapusMock).not.toHaveBeenCalled();
+
+    selesai({ status: "sudah_ada", catatan });
+    await estimasi;
   });
 
   it("409 saat estimasi catatan yang sama sedang diproses, dan kunci dilepas sesudahnya", async () => {

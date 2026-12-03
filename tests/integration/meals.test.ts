@@ -385,10 +385,17 @@ describe("hapus catatan makan", () => {
   it("DELETE /api/meals/{id} menghapus catatan beserta estimasi dan check-in-nya", async () => {
     const user = await penggunaDenganTarget();
     pasangBedrock();
-    const { meal } = await (await catat({ teks_input: "nasi telur dadar", waktu_makan: SIANG_WIB })).json();
+    const dibuat = await (await catat({ teks_input: "nasi telur dadar", waktu_makan: SIANG_WIB })).json();
+    const { meal } = dibuat;
+    expect(dibuat.estimasi_tertunda).toBe(false);
     await prisma.checkin.create({
       data: { user_id: user.id, meal_log_id: meal.id, tingkat_energi: 4, tingkat_fokus: 3 },
     });
+
+    // Prasyarat: ketiga baris ada, supaya hitungan nol di bawah berarti ikut terhapus.
+    expect(await prisma.mealLog.count()).toBe(1);
+    expect(await prisma.nutritionEstimate.count()).toBe(1);
+    expect(await prisma.checkin.count()).toBe(1);
 
     const res = await hapus(meal.id);
     expect(res.status).toBe(204);
@@ -399,6 +406,15 @@ describe("hapus catatan makan", () => {
 
     const harian = await (await dailyGet(get(`/api/nutrition/daily?tanggal=${TANGGAL}`))).json();
     expect(harian.gizi_harian.jumlah_catatan).toBe(0);
+  });
+
+  it("id huruf besar menunjuk catatan yang sama", async () => {
+    await penggunaDenganTarget();
+    pasangBedrock();
+    const { meal } = await (await catat({ teks_input: "nasi telur", waktu_makan: SIANG_WIB })).json();
+
+    expect((await hapus(meal.id.toUpperCase())).status).toBe(204);
+    expect(await prisma.mealLog.count()).toBe(0);
   });
 
   it("catatan milik pengguna lain dijawab 404 dan tetap utuh", async () => {
