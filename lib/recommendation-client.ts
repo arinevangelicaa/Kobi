@@ -10,6 +10,10 @@ const rekomendasiSchema = z.object({
   menu_item_id: z.string(),
   vendor_id: z.string(),
   nama_warung: z.string(),
+  lokasi_warung: z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+  }).optional(),
   nama_menu: z.string(),
   estimasi_harga: z.number().finite(),
   estimasi_protein_g: z.number().finite().nullable(),

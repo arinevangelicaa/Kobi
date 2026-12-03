@@ -203,6 +203,19 @@ describe("hitungWaktuTempuhMenit", () => {
 });
 
 describe("dapatkanRekomendasiMenu", () => {
+  it("menyaring warung yang muat dengan kecepatan lama tetapi tidak muat bila berjalan kaki", () => {
+    const vendor = { ...mockVendors[0], latitude: lokasiUGM.latitude + 0.009, longitude: lokasiUGM.longitude };
+    const kriteria = {
+      lokasiPengguna: lokasiUGM,
+      batas_anggaran: 20000,
+      sela_waktu_menit: 45,
+      waktuSekarang: new Date("2026-09-24T12:00:00+07:00"),
+    };
+    expect(dapatkanRekomendasiMenu([vendor], [mockMenuItems[0]], kriteria)).toEqual([]);
+    expect(dapatkanRekomendasiMenu([vendor], [mockMenuItems[0]], { ...kriteria, kecepatanTempuhKmJam: 15 }))
+      .toHaveLength(1);
+  });
+
   it("menyaring menu di atas batas anggaran", () => {
     const hasil = dapatkanRekomendasiMenu(mockVendors, mockMenuItems, {
       lokasiPengguna: lokasiUGM,

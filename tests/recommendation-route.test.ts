@@ -120,6 +120,7 @@ describe("POST /api/recommendations dengan sela dari jadwal kuliah", () => {
       sela_waktu_menit: 45,
       sumber_sela: "manual",
       kelas_berikutnya: null,
+      recommendations: [{ lokasi_warung: { latitude: -7.7665, longitude: 110.379 } }],
     });
   });
 });
@@ -129,6 +130,27 @@ describe("RecommendationScreen opsi jadwal kuliah", () => {
     const html = renderToStaticMarkup(createElement(RecommendationScreen, { punyaJadwal: true }));
     expect(html).toContain("Sesuai jadwal");
     expect(html).toContain('value="jadwal"');
+  });
+
+  it("menampilkan pilihan transportasi sebelum tombol cari", () => {
+    const html = renderToStaticMarkup(createElement(RecommendationScreen));
+    expect(html).toContain("Transportasi ke lokasi tujuan");
+    expect(html).toContain("Naik kendaraan");
+    expect(html).toContain("Jalan kaki");
+    expect(html.indexOf("Transportasi ke lokasi tujuan")).toBeLessThan(html.indexOf("Cari rekomendasi"));
+  });
+});
+
+it("menyaring menu berdasarkan transportasi yang dipilih", async () => {
+  const [vendor] = await vendorFindMany();
+  vendor.latitude = -7.7572;
+
+  const jalan = await postRekomendasi({ sela_waktu_menit: 45, transportasi: "jalan_kaki" });
+  const kendaraan = await postRekomendasi({ sela_waktu_menit: 45, transportasi: "kendaraan" });
+  expect(await jalan.json()).toMatchObject({ count: 0 });
+  expect(await kendaraan.json()).toMatchObject({
+    count: 1,
+    recommendations: [{ total_waktu_dibutuhkan_menit: 37 }],
   });
 });
 

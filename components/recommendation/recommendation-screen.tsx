@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Search } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, MapPin, Search } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import Button from "@/components/ui/button";
-import { formatJarak } from "@/components/recommendation/format";
+import { formatJarak, tautanRuteWarung } from "@/components/recommendation/format";
 import { ambilLokasi, GalatLokasi, LOKASI_PUSAT_KAMPUS } from "@/components/recommendation/lokasi";
 import {
   GalatRekomendasiClient,
@@ -14,7 +14,7 @@ import {
   type HasilRekomendasi,
   type ItemRekomendasi,
 } from "@/lib/recommendation-client";
-import { recommendationQuerySchema } from "@/lib/validation/recommendation";
+import { recommendationQuerySchema, type TransportasiRekomendasi } from "@/lib/validation/recommendation";
 
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const angkaGizi = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
@@ -30,6 +30,11 @@ const PILIHAN_SELA: ReadonlyArray<{ menit: number | null; label: string }> = [
   { menit: null, label: "Sesuai jadwal" },
 ];
 const SELA_AWAL = 45;
+const LABEL_FILTER = "w-fit rounded-lg bg-green-light px-2.5 py-1 text-sm font-semibold leading-5 text-green";
+const PILIHAN_TRANSPORTASI = [
+  { value: "kendaraan", label: "Naik kendaraan" },
+  { value: "jalan_kaki", label: "Jalan kaki" },
+] as const;
 
 type SumberLokasi = "gps" | "kampus";
 
@@ -66,11 +71,17 @@ function Pilihan({
   );
 }
 
-function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: number }) {
+function KartuRekomendasi({ item, urutan, transportasi }: {
+  item: ItemRekomendasi;
+  urutan: number;
+  transportasi: TransportasiRekomendasi;
+}) {
   const [pilihan, setPilihan] = useState<"awal" | "menyimpan" | "dipilih" | GalatRekomendasiClient>("awal");
+  const dialogLokasi = useRef<HTMLDialogElement>(null);
+  const tombolLokasi = useRef<HTMLButtonElement>(null);
+  const judulDialog = useId();
   const menyimpan = pilihan === "menyimpan";
   const dipilih = pilihan === "dipilih";
-  const garisLurus = item.sumber_jarak === "estimasi";
   const gizi = [
     { label: "Karbohidrat", nilai: item.estimasi_karbohidrat_g, satuan: "g" },
     { label: "Protein", nilai: item.estimasi_protein_g, satuan: "g" },
@@ -84,6 +95,7 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
     try {
       await pilihRekomendasi(item.rekomendasi_id);
       setPilihan("dipilih");
+      dialogLokasi.current?.showModal();
     } catch (galat) {
       setPilihan(galat instanceof GalatRekomendasiClient
         ? galat
@@ -93,34 +105,36 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
 
   return (
     <li className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-green/10 ring-inset">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold wrap-break-word">
-            <span className="sr-only">Pilihan {urutan}: </span>
-            {item.nama_menu}
-          </h3>
-          <p className="text-sm wrap-break-word">{item.nama_warung}</p>
-        </div>
-        <p className="shrink-0 font-semibold text-orange">{rupiah.format(item.estimasi_harga)}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
+        <h3 className="font-semibold wrap-break-word">
+          <span className="sr-only">Pilihan {urutan}: </span>
+          {item.nama_menu}
+        </h3>
+        <p className="text-right text-sm font-semibold whitespace-nowrap text-orange">{rupiah.format(item.estimasi_harga)}</p>
+        <button
+          ref={tombolLokasi}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => dialogLokasi.current?.showModal()}
+          className="col-span-2 inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 justify-self-start rounded-lg bg-green-light/55 px-2 py-1.5 text-left text-xs leading-5 font-semibold text-green hover:bg-green-light focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <MapPin aria-hidden="true" size={15} className="shrink-0" />
+          <span className="min-w-0 wrap-break-word underline underline-offset-2">{item.nama_warung}</span>
+        </button>
       </div>
       <dl className="grid gap-1 text-[13px]">
         <div className="flex justify-between gap-2">
-          <dt>{garisLurus ? "Jarak (perkiraan kasar)" : "Jarak"}</dt>
-          <dd className="text-right font-semibold">
-            {formatJarak(item.jarak_meter)}
-            <span className="font-normal"> {garisLurus ? "garis lurus" : "lewat rute"}</span>
-          </dd>
+          <dt>Jarak</dt>
+          <dd className="text-right font-semibold">{formatJarak(item.jarak_meter)}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt>Waktu yang terpakai</dt>
+          <dt>Durasi</dt>
           <dd className="text-right font-semibold">± {Math.round(item.total_waktu_dibutuhkan_menit)} menit</dd>
         </div>
       </dl>
       {gizi.some(({ nilai }) => nilai != null) && (
         <div className="rounded-xl border border-green/15 p-2.5 text-[13px]">
-          <p className="font-semibold">
-            {item.sumber_gizi ? `Per porsi acuan · ${item.sumber_gizi}` : "Estimasi gizi per porsi"}
-          </p>
+          <p className="font-semibold">Estimasi Gizi</p>
           <dl className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
             {gizi.map(({ label, nilai, satuan }) => (
               <div className="flex flex-wrap items-baseline justify-between gap-x-1" key={label}>
@@ -134,9 +148,9 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           </dl>
         </div>
       )}
-      <p className="rounded-xl bg-green-light px-2 py-1.5 text-[13px]">
-        {item.alasan}
-      </p>
+      {item.alasan !== "Sesuai anggaran dan sela waktumu." && (
+        <p className="rounded-xl bg-green-light px-2 py-1.5 text-[13px]">{item.alasan}</p>
+      )}
       {item.rekomendasi_id && (
         <>
           <Button
@@ -167,6 +181,33 @@ function KartuRekomendasi({ item, urutan }: { item: ItemRekomendasi; urutan: num
           )}
         </>
       )}
+      <dialog
+        ref={dialogLokasi}
+        aria-labelledby={judulDialog}
+        onClose={() => tombolLokasi.current?.focus()}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-green/20 bg-bone p-5 text-green shadow-xl backdrop:bg-black/45"
+      >
+        <h4 id={judulDialog} className="text-base font-semibold">Buka lokasi warung?</h4>
+        <p className="mt-1 text-sm wrap-break-word">{item.nama_warung}</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => dialogLokasi.current?.close()}
+            className="min-h-11 cursor-pointer rounded-xl border border-green/40 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Nanti saja
+          </button>
+          <a
+            href={tautanRuteWarung(item.nama_warung, item.lokasi_warung, transportasi)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => dialogLokasi.current?.close()}
+            className="flex min-h-11 items-center rounded-xl bg-green px-3 text-sm font-semibold text-cream focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Buka Google Maps
+          </a>
+        </div>
+      </dialog>
     </li>
   );
 }
@@ -177,6 +218,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
   const [anggaran, setAnggaran] = useState(ANGGARAN_AWAL);
   const [sela, setSela] = useState<number | null>(SELA_AWAL);
   const [sumber, setSumber] = useState<SumberLokasi>("gps");
+  const [transportasi, setTransportasi] = useState<TransportasiRekomendasi>("jalan_kaki");
   const [proses, setProses] = useState<"lokasi" | "cari" | null>(null);
   const [galat, setGalat] = useState("");
   const [galatKode, setGalatKode] = useState<string | null>(null);
@@ -238,6 +280,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
       const jawaban = await mintaRekomendasi({
         ...lokasi,
         batas_anggaran: cekAnggaran.data,
+        transportasi,
         ...(sela !== null ? { sela_waktu_menit: sela } : {}),
       });
       setHasil(jawaban.rekomendasi);
@@ -281,7 +324,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
         className="grid gap-4 rounded-3xl bg-white p-4 ring-1 ring-green/10 ring-inset"
       >
         <div className="grid gap-2">
-          <label htmlFor="batas-anggaran" className="text-sm leading-5">Batas anggaran (Rp)</label>
+          <label htmlFor="batas-anggaran" className={LABEL_FILTER}>Batas anggaran (Rp)</label>
           <input
             id="batas-anggaran"
             name="batas_anggaran"
@@ -317,7 +360,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
         </div>
 
         <fieldset className="grid min-w-0 gap-2">
-          <legend className="mb-2 text-sm leading-5">Sela waktu</legend>
+          <legend className={`mb-2 ${LABEL_FILTER}`}>Sela waktu</legend>
           <div className="grid grid-cols-3 gap-2">
             {PILIHAN_SELA.map(({ menit, label }) => (
               <Pilihan
@@ -344,7 +387,7 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
         </fieldset>
 
         <fieldset className="grid min-w-0 gap-2">
-          <legend className="mb-2 text-sm leading-5">Lokasi</legend>
+          <legend className={`mb-2 ${LABEL_FILTER}`}>Lokasi</legend>
           <div className="grid grid-cols-2 gap-2">
             <Pilihan
               name="sumber_lokasi"
@@ -372,6 +415,28 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             >
               Pusat kampus
             </Pilihan>
+          </div>
+        </fieldset>
+
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className={`mb-2 ${LABEL_FILTER}`}>Transportasi ke lokasi tujuan</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {PILIHAN_TRANSPORTASI.map(({ value, label }) => (
+              <Pilihan
+                key={value}
+                name="transportasi"
+                value={value}
+                checked={transportasi === value}
+                onChange={() => {
+                  setTransportasi(value);
+                  setHasil(null);
+                  setInfoSela(null);
+                }}
+                disabled={sedangMemuat}
+              >
+                {label}
+              </Pilihan>
+            ))}
           </div>
         </fieldset>
 
@@ -458,7 +523,6 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
             </div>
           ) : (
             <>
-              <p className="text-sm">{hasil.length} menu cocok, diurutkan dari yang paling pas.</p>
               {infoSela?.sumber_sela === "jadwal_kuliah" && infoSela.sela_waktu_menit && (
                 <p className="text-xs text-green/75">
                   Sela waktu dari jadwal kuliah: ± {infoSela.sela_waktu_menit} menit
@@ -489,7 +553,12 @@ export default function RecommendationScreen({ punyaJadwal = null }: { punyaJadw
           <>
             <ol className="grid gap-2">
               {hasil.map((item, indeks) => (
-                <KartuRekomendasi key={item.rekomendasi_id ?? item.menu_item_id} item={item} urutan={indeks + 1} />
+                <KartuRekomendasi
+                  key={item.rekomendasi_id ?? item.menu_item_id}
+                  item={item}
+                  urutan={indeks + 1}
+                  transportasi={transportasi}
+                />
               ))}
             </ol>
             {hasil.some((item) => !item.rekomendasi_id) && (
