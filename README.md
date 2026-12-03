@@ -36,15 +36,21 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 |---|---|---|
 | F1 | Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari, contoh: "nasi telur dan es teh dari warung deket kost" |
 | F2 | Estimasi dan analisis kesenjangan gizi | Model AI memperkirakan kandungan gizi dan membandingkannya dengan kebutuhan harian, menampilkan kekurangan seperti protein atau zat besi, bukan hitungan kalori |
-| F3 | Basis data vendor lokal | Basis data awal 15 sampai 20 warung di sekitar kampus, disiapkan manual, lengkap dengan perkiraan menu dan harga |
-| F4 | Rekomendasi lokasi dan waktu | Menyarankan menu spesifik dari warung terdekat yang menutup kesenjangan gizi, memperhitungkan sisa waktu luang antar jadwal kuliah |
-| F5 | Check-in energi dan fokus | Setelah mencatat makan, pengguna mengisi tingkat energi dan fokus secara singkat; setelah beberapa minggu aplikasi menampilkan pola dalam bahasa sederhana tanpa klaim medis |
+| F3 | Katalog warung lokal | Katalog awal berisi 17 warung dan 51 menu di sekitar UGM dengan harga dan estimasi gizi |
+| F4 | Rekomendasi lokasi dan waktu | Menyarankan menu berdasarkan anggaran, lokasi, pilihan transportasi, sela jadwal kuliah, dan kebutuhan gizi |
+| F5 | Check-in energi dan fokus | Setelah mencatat makan, pengguna bisa mengisi tingkat energi dan fokus. Beranda menampilkan pola mingguan ketika data cukup |
 
-### Stretch Goal
+#### Titik awal rekomendasi
 
-| ID | Fitur | Deskripsi |
-|---|---|---|
-| S1 | Split bill via OCR struk | Foto struk tulisan tangan warung diproses untuk membagi tagihan sesuai pesanan masing-masing saat makan bersama |
+Pilihan **Pusat kampus** memakai titik tetap di kawasan Bulaksumur, sekitar 160 meter di utara Balairung UGM. Kobi menghitung jarak dan perkiraan waktu tempuh ke warung dari koordinat [`-7.7662, 110.3788` di Google Maps](https://www.google.com/maps/search/?api=1&query=-7.7662%2C110.3788). Pilihan **Lokasiku sekarang** memakai lokasi perangkat jika izin diberikan.
+
+Nama warung dapat dibuka di Google Maps. Jarak di kartu dihitung dalam garis lurus. Perkiraan durasi mencakup perjalanan pergi-pulang dan waktu untuk pesan serta makan.
+
+### Split Bill
+
+Pembuat tagihan masuk dengan akunnya, mencatat item, lalu membagi pesanan berdasarkan nama peserta. Hasilnya bisa disimpan ke riwayat akun dan dibagikan. Riwayat dirancang untuk dibuka dengan akun yang sama di perangkat lain. [Skenario uji lintas perangkat](docs/spec-split-bill-history.md#verifikasi-dan-kriteria-selesai)
+
+OCR struk adalah fitur tambahan dalam backlog. Saat ini alur unggah menampilkan item contoh. Gunakan **Catat manual** untuk demo pembagian tagihan. [#17 OCR struk](https://github.com/arinevangelicaa/Kobi/issues/17)
 
 ### Roadmap (di luar cakupan proyek ini)
 
@@ -82,7 +88,7 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 | Layanan | Peran | Fitur terkait |
 |---|---|---|
 | Amazon Bedrock (model Amazon Nova) | Mengubah teks bebas menjadi estimasi gizi terstruktur, menghasilkan insight pola energi/fokus dalam bahasa natural | F1, F2, F5 |
-| Jarak garis lurus (Haversine) | Menghitung jarak dan estimasi waktu tempuh ke vendor terdekat, tanpa layanan peta | F4 |
+| Jarak garis lurus (Haversine) | Menghitung jarak ke warung sebagai dasar perkiraan waktu tempuh menurut pilihan transportasi | F4 |
 | Layanan OCR struk (rencana: Amazon Textract) | OCR struk tulisan tangan warung untuk fitur split bill | S1 (stretch) |
 | Computer vision (belum dipilih) | Pengenalan foto makanan otomatis | Roadmap v2 |
 
@@ -94,22 +100,25 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 | Frontend | Next.js 16 (App Router) + TypeScript + Tailwind CSS |
 | Backend | Route Handlers Next.js, satu repo dengan frontend |
 | Basis data | PostgreSQL 16 + Prisma |
-| Autentikasi | Auth.js (NextAuth), email/password + Google |
-| Hosting | Satu mesin AWS (Lightsail/EC2) dengan Docker Compose + GitHub Actions ([infra/aws](infra/aws/README.md)) |
+| Autentikasi | Auth.js (NextAuth) dengan email dan kata sandi |
+| Hosting | AWS Lightsail dengan Docker Compose dan Caddy ([panduan infrastruktur](infra/aws/README.md)) |
 
 Detail arsitektur, kontrak API, skema kolom, dan algoritma: [docs/architecture.md](docs/architecture.md)
 
 ## Menjalankan Secara Lokal
 
-Butuh Node.js 22 atau lebih baru dan PostgreSQL.
+Butuh Node.js 22 atau lebih baru dan akses ke PostgreSQL. Gunakan basis data pengembangan atau uji yang terpisah dari basis data demo.
 
 ```bash
 npm install                    # sekaligus mengaktifkan git hook repo
 cp .env.example .env            # isi DATABASE_URL dan AUTH_SECRET; kunci Bedrock opsional
 npm run db:generate            # Prisma Client tidak ikut di repo
-npm run db:migrate             # membuat tabel di basis data lokal
+npm run db:migrate             # menerapkan migrasi ke basis data pengembangan
+npm run db:seed                # mengisi katalog warung dan menu
 npm run dev                    # http://localhost:3000
 ```
+
+Di PowerShell, salin konfigurasi dengan `Copy-Item .env.example .env`. Jika PowerShell memblokir `npm.ps1`, gunakan `npm.cmd` untuk perintah npm.
 
 ### Aturan Commit
 
@@ -125,21 +134,25 @@ git config core.hooksPath .githooks
 
 Perintah lain: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
-Setiap push dan pull request ke `main` menjalankan lint, typecheck, test, dan build lewat
-[.github/workflows/ci.yml](.github/workflows/ci.yml). Workflow deploy ([.github/workflows/deploy.yml](.github/workflows/deploy.yml))
-hanya manual dan belum pernah dijalankan: server AWS belum disiapkan, lihat
-[infra/aws/README.md](infra/aws/README.md).
+GitHub Actions menjalankan lint, pemeriksaan tipe, tes, build, dan tes integrasi PostgreSQL. [Konfigurasi CI](.github/workflows/main.yml)
+
+## Deploy dan Demo
+
+Deploy manual pertama ke AWS Lightsail telah diuji pada 2 Desember 2026, termasuk HTTPS, migrasi PostgreSQL, katalog warung, dan panggilan Amazon Bedrock. Workflow deploy GitHub Actions dipicu manual dan masih menunggu verifikasi. [Catatan pengujian AWS](infra/aws/README.md)
+
+Sebelum demo, cek URL HTTPS dan versi yang berjalan. Gunakan akun uji untuk memastikan login, pencatatan makan, estimasi gizi, rekomendasi, dan riwayat Split Bill lintas perangkat berfungsi di versi tersebut. [Naskah demo dan cek penerimaan](docs/demo-kobi.md)
 
 ## Skema Data
 
-12 tabel relasional. Diagram lengkap: [docs/erd.drawio](docs/erd.drawio) — tipe kolom dan index ada di [docs/architecture.md](docs/architecture.md).
+Daftar tabel mengikuti [skema Prisma](prisma/schema.prisma). Rancangan awal tersedia di [diagram ERD](docs/erd.drawio) dan [dokumen arsitektur](docs/architecture.md).
 
 | Kelompok | Tabel |
 |---|---|
 | Pengguna dan jadwal | `users`, `class_schedules`, `nutrition_targets` |
 | Pencatatan makan | `meal_logs`, `nutrition_estimates`, `checkins` |
 | Vendor dan rekomendasi | `vendors`, `menu_items`, `recommendations` |
-| Split bill (stretch) | `receipts`, `receipt_items`, `bill_shares` |
+| Riwayat Split Bill | `split_bill_history` |
+| Tabel struk dan pembagian | `receipts`, `receipt_items`, `bill_shares` |
 
 ## Alur Pengguna Utama
 
