@@ -105,24 +105,31 @@ Seluruh panggilan ke layanan eksternal dilakukan dari sisi server. Kunci API tid
 ```
 kobi/
   app/
-    (auth)/login/page.tsx
-    (auth)/register/page.tsx
-    (app)/beranda/page.tsx           # kesenjangan gizi hari ini
+    login/page.tsx
+    signup/page.tsx
+    (app)/beranda/page.tsx           # kesenjangan gizi hari ini & pola mingguan
     (app)/catat/page.tsx             # F1 input teks bebas
     (app)/rekomendasi/page.tsx       # F4
-    (app)/tren/page.tsx              # F5 pola mingguan
+    (app)/riwayat/page.tsx           # riwayat makan, analisis, dan split bill
+    (app)/riwayat/split-bill/[id]/page.tsx
+    (app)/tren/page.tsx              # redirect ke /beranda (pola mingguan)
     (app)/profil/page.tsx            # profil + jadwal kuliah
-    (app)/split-bill/page.tsx        # S1 (stretch)
+    (app)/split-bill/page.tsx        # S1 split bill
+    manifest.ts                      # manifest PWA
     api/
       auth/[...nextauth]/route.ts
+      auth/register/route.ts
       meals/route.ts                 # POST catat makan, GET riwayat
+      meals/[id]/estimate/route.ts   # POST reproses estimasi tertunda
       nutrition/daily/route.ts       # GET ringkasan + gap harian
       recommendations/route.ts       # POST minta rekomendasi
+      recommendations/[id]/route.ts  # PATCH status rekomendasi
       checkins/route.ts              # POST check-in energi/fokus
       trends/weekly/route.ts         # GET pola mingguan
+      profile/route.ts               # GET/PATCH profil & target gizi
       schedules/route.ts             # CRUD jadwal kuliah
-      receipts/route.ts              # S1 unggah struk
-      receipts/[id]/shares/route.ts  # S1 pembagian tagihan
+      split-bills/route.ts           # S1 simpan & daftar riwayat split bill
+      split-bills/[id]/route.ts      # S1 rincian riwayat split bill
       health/route.ts                # cek kesehatan (healthcheck Docker)
   components/                        # komponen UI bersama
   lib/

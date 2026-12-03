@@ -4,6 +4,16 @@
 
 Departemen Teknik Elektro dan Teknologi Informasi, Fakultas Teknik, Universitas Gadjah Mada
 
+## Tautan & Dokumentasi
+
+- **Aplikasi Live (AWS Lightsail):** [https://13-228-252-236.sslip.io/](https://13-228-252-236.sslip.io/)
+- **Repositori GitHub:** [github.com/arinevangelicaa/Kobi](https://github.com/arinevangelicaa/Kobi)
+- **Product Requirements Document (PRD):** [prd.md](prd.md)
+- **Arsitektur Teknis:** [architecture.md](architecture.md)
+- **Laporan Pengujian (Modul 11 & ISO/IEC 25010):** [pengujian.md](pengujian.md)
+- **Naskah Demo & Cek Penerimaan:** [demo-kobi.md](demo-kobi.md)
+- **Riset Kompetitor & Model Bisnis:** [brainstorm.md](brainstorm.md) · [lean-canvas.md](lean-canvas.md) · [canvas.md](canvas.md)
+
 ---
 
 ## Profil Kelompok
@@ -43,10 +53,10 @@ Kobi adalah aplikasi berbasis AI yang membantu mahasiswa mencatat pola makan dal
 |---|---|
 | F1 – Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari |
 | F2 – Estimasi & analisis kesenjangan gizi | AI memperkirakan kandungan gizi dan membandingkan dengan kebutuhan harian |
-| F3 – Basis data vendor lokal | Basis data awal 15–20 warung sekitar kampus |
-| F4 – Rekomendasi lokasi & waktu | Menyarankan menu dari warung terdekat sesuai sela waktu kuliah |
-| F5 – Check-in energi & fokus | Pengguna mencatat energi/fokus setelah makan untuk melihat pola |
-| S1 – Split bill via OCR struk (stretch) | Membagi tagihan makan bersama dari foto struk |
+| F3 – Basis data vendor lokal | Basis data awal 17 warung dan 51 menu di sekitar kampus UGM |
+| F4 – Rekomendasi lokasi & waktu | Menyarankan menu dari warung terdekat sesuai sela waktu kuliah, anggaran, dan pilihan transportasi |
+| F5 – Check-in energi & fokus | Pengguna mencatat energi/fokus setelah makan untuk melihat pola mingguan |
+| S1 – Split bill & riwayat (stretch) | Pembagian tagihan makan bersama (catat manual & riwayat lintas perangkat; OCR struk dalam backlog) |
 
 ### Analisis Kompetitor
 

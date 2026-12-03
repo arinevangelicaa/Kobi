@@ -9,6 +9,6 @@ const { auth } = NextAuth(authConfig);
 export default auth;
 
 export const config = {
-  // Kecualikan aset statis Next.js dan favicon dari pemeriksaan sesi.
-  matcher: ["/((?!_next/static|_next/image|assets/|favicon.ico).*)"],
+  // Kecualikan aset statis Next.js, manifest PWA, dan favicon dari pemeriksaan sesi.
+  matcher: ["/((?!_next/static|_next/image|assets/|favicon.ico|manifest\\.webmanifest).*)"],
 };
