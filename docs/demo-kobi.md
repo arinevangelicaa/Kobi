@@ -27,3 +27,42 @@ Sebelum demo, catat **lulus**, **gagal**, atau **belum diuji** untuk setiap bari
 | Rekomendasi, browser lokal dengan simulasi Geolocation | Izin diterima dengan koordinat contoh UGM menghasilkan menu. Izin ditolak menampilkan pesan dan opsi Pusat kampus. Koordinat contoh yang jauh menghasilkan pesan kosong dan opsi yang sama. Setelah memilih menu, Catat setelah makan mengisi nama menu pada formulir. |
 
 Dialog izin dan koordinat perangkat sungguhan belum diuji. Simulasi menguji respons aplikasi dan jalur pemulihan tanpa membaca lokasi pribadi.
+
+## Cek singkat setelah deploy (#14 dan #16)
+
+Gunakan URL HTTPS dan akun uji tim. Pastikan database tujuan memiliki katalog seed.
+Catat versi, waktu WIB, perangkat, dan hasil setiap langkah. Tandai langkah yang
+belum bisa dijalankan karena URL atau layanan belum tersedia.
+
+| Cek | Langkah dan hasil yang diharapkan |
+| --- | --- |
+| Aplikasi | Buka `/api/health`. Respons HTTP 200 dengan `status: ok` menandakan proses web merespons. |
+| Login | Masuk dengan akun uji dan pastikan Beranda terbuka. |
+| Basis data | Catat “nasi putih 150 g dan satu telur dadar”. Muat ulang Riwayat Makan. Catatan baru masih terlihat, termasuk ketika estimasi tertunda. |
+| Bedrock | Di Catat atau Riwayat, periksa estimasi pada catatan baru. Jika tertunda, coba estimasi lagi sekali. Jika masih tertunda, tandai Bedrock gagal dan catat ID permintaan jika tersedia. |
+| Katalog | Buka Rekomendasi, pilih Pusat kampus, Rp30.000, dan 2 jam pada jam buka warung uji. Pastikan satu menu yang sesuai tampil dan dapat dipilih. |
+
+Untuk Split Bill, pakai dua sesi akun yang sama dan satu akun berbeda sesuai
+[skenario penerimaan #94](spec-split-bill-history.md#verifikasi-dan-kriteria-selesai).
+
+Uji lokal 2 Desember 2026 dengan PostgreSQL terisolasi dan 51 menu seed:
+health merespons, akun uji bisa masuk, catatan makan tetap ada setelah muat
+ulang, dan pencarian Pusat kampus menghasilkan menu. Alur estimasi tertunda
+tampil saat Bedrock dinonaktifkan. Hasil ini belum mencakup koneksi Bedrock
+dan database pada deployment AWS.
+
+### Pembanding waktu jalan kaki sekitar UGM
+
+Rute satu arah dihitung menggunakan profil pejalan kaki Valhalla dari koordinat
+Pusat kampus pada 2 Desember 2026 WIB. Jarak rute berasal dari jaringan jalan
+OpenStreetMap. Pengujian ini membandingkan estimasi peta dan Kobi, tanpa pengukuran lapangan.
+[Valhalla dan OpenStreetMap](https://valhalla.github.io/valhalla/api/turn-by-turn/overview/)
+
+| Tujuan | Jarak lurus | Jarak rute | Waktu Valhalla | Perkiraan Kobi |
+| --- | --- | --- | --- | --- |
+| Warmindo Pamungkas | 0,64 km | 0,67 km | 8 menit | 13 menit |
+| Mie Ayam Afui | 0,30 km | 0,42 km | 5 menit | 6 menit |
+| Preksu Colombo | 1,39 km | 2,24 km | 27 menit | 28 menit |
+
+Saat menyaring menu, Kobi menambahkan waktu pergi, waktu pulang, dan 25 menit
+untuk pesan serta makan. Waktu yang ditampilkan pada kartu mencakup ketiganya.

@@ -32,8 +32,24 @@ model User {
   recommendations    Recommendation[]
   receipts           Receipt[]
   bill_shares        BillShare[]
+  split_bills        SplitBillHistory[]
 
   @@map("users")
+}
+
+model SplitBillHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String   @db.Uuid
+  request_key String   @db.VarChar(100)
+  input_hash  String   @db.Char(64)
+  snapshot    Json
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, request_key])
+  @@index([user_id, created_at(sort: Desc), id(sort: Desc)])
+  @@map("split_bill_history")
 }
 
 model ClassSchedule {
