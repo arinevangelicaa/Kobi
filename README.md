@@ -4,6 +4,9 @@ Aplikasi berbasis AI yang membantu mahasiswa melacak kebutuhan gizi dan menemuka
 
 *Project Senior Project TI — Departemen Teknik Elektro dan Teknologi Informasi, Fakultas Teknik, Universitas Gadjah Mada*
 
+- **Aplikasi Live (AWS Lightsail):** [https://13-228-252-236.sslip.io/](https://13-228-252-236.sslip.io/)
+- **Halaman Dokumentasi (GitHub Pages):** [https://arinevangelicaa.github.io/Kobi/](https://arinevangelicaa.github.io/Kobi/)
+
 ---
 
 ## Tentang
@@ -34,7 +37,7 @@ Analisis kompetitor lengkap: [docs/brainstorm.md](docs/brainstorm.md)
 
 | ID | Fitur | Deskripsi |
 |---|---|---|
-| F1 | Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari, contoh: "nasi telur dan es teh dari warung deket kost" |
+| F1 | Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari, contoh: "nasi telur dan es teh dari warung deket kost", serta dapat melihat dan menghapus catatan pada riwayat |
 | F2 | Estimasi dan analisis kesenjangan gizi | Model AI memperkirakan kandungan gizi dan membandingkannya dengan kebutuhan harian, menampilkan kekurangan seperti protein atau zat besi, bukan hitungan kalori |
 | F3 | Katalog warung lokal | Katalog awal berisi 17 warung dan 51 menu di sekitar UGM dengan harga dan estimasi gizi |
 | F4 | Rekomendasi lokasi dan waktu | Menyarankan menu berdasarkan anggaran, lokasi, pilihan transportasi, sela jadwal kuliah, dan kebutuhan gizi |
@@ -142,7 +145,7 @@ GitHub Actions menjalankan lint, pemeriksaan tipe, tes, build, dan tes integrasi
 
 ## Deploy dan Demo
 
-Deploy manual pertama ke AWS Lightsail telah diuji pada 2 Desember 2026, termasuk HTTPS, migrasi PostgreSQL, katalog warung, dan panggilan Amazon Bedrock. Workflow deploy GitHub Actions dipicu manual dan masih menunggu verifikasi. [Catatan pengujian AWS](infra/aws/README.md)
+Aplikasi live di AWS Lightsail ([https://13-228-252-236.sslip.io/](https://13-228-252-236.sslip.io/)) telah diverifikasi hingga 3 Desember 2026 (HTTPS, migrasi PostgreSQL, katalog 17 warung dan 51 menu, estimasi Amazon Bedrock, rekomendasi, Split Bill lintas perangkat, dan hapus catatan makan), dengan 624 unit test dan 131 tes integrasi PostgreSQL lulus di GitHub Actions. Workflow deploy GitHub Actions dipicu manual dan masih menunggu verifikasi. [Catatan pengujian AWS](infra/aws/README.md)
 
 Sebelum demo, cek URL HTTPS dan versi yang berjalan. Gunakan akun uji untuk memastikan login, pencatatan makan, estimasi gizi, rekomendasi, dan riwayat Split Bill lintas perangkat berfungsi di versi tersebut. [Naskah demo dan cek penerimaan](docs/demo-kobi.md)
 
@@ -180,6 +183,8 @@ Daftar tabel mengikuti [skema Prisma](prisma/schema.prisma). Rancangan awal ters
 | [docs/index.md](docs/index.md) | Ringkasan proyek dan profil kelompok |
 | [docs/prd.md](docs/prd.md) | Product Requirements Document lengkap |
 | [docs/architecture.md](docs/architecture.md) | Arsitektur teknis, alur data, skema data |
+| [docs/pengujian.md](docs/pengujian.md) | Laporan pengujian Modul 11 dan uji kualitas ISO/IEC 25010 |
+| [docs/demo-kobi.md](docs/demo-kobi.md) | Naskah demo dan catatan uji penerimaan |
 | [docs/brainstorm.md](docs/brainstorm.md) | Riset kompetitor dan evolusi ide |
 | [docs/lean-canvas.md](docs/lean-canvas.md) | Lean Canvas |
 | [docs/canvas.md](docs/canvas.md) | Business Model Canvas |

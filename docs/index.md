@@ -51,7 +51,7 @@ Kobi adalah aplikasi berbasis AI yang membantu mahasiswa mencatat pola makan dal
 
 | Fitur | Keterangan |
 |---|---|
-| F1 – Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari |
+| F1 – Pencatatan makan teks bebas | Pengguna mengetik apa yang dimakan dalam bahasa sehari-hari serta dapat melihat dan menghapus catatan pada riwayat |
 | F2 – Estimasi & analisis kesenjangan gizi | AI memperkirakan kandungan gizi dan membandingkan dengan kebutuhan harian |
 | F3 – Basis data vendor lokal | Basis data awal 17 warung dan 51 menu di sekitar kampus UGM |
 | F4 – Rekomendasi lokasi & waktu | Menyarankan menu dari warung terdekat sesuai sela waktu kuliah, anggaran, dan pilihan transportasi |
